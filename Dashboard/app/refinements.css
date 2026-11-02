@@ -1,0 +1,26 @@
+/* Focused Distinctive Web Experience pass: hierarchy, stable slots, touch targets. */
+.cc-widget{display:flex;flex-direction:column}
+.cc-widget>header{flex-shrink:0}
+.cc-widget-body{min-height:0;flex:1;overflow:visible}
+.cc-size-full>header{display:flex;padding:10px 16px}
+.cc-size-full>header h2{font-size:.875rem}
+.cc-kpi,.cc-kpi.green,.cc-kpi.amber,.cc-kpi.rose{border-top:0}
+.cc-kpi details{overflow:visible}
+.cc-button,.cc-icon-button{min-height:44px}
+.cc-icon-button{min-width:44px}
+.cc-root .cc-status{font-size:.875rem}
+.cc-sheet [data-slot=sheet-description],.cc-dialog [data-slot=dialog-description]{color:var(--cc-muted)}
+.cc-root[data-theme=light] .cc-link,.cc-root[data-theme=light] summary{color:#4338ca}
+.cc-chat-form textarea{flex-shrink:0}
+.cc-root[data-theme=dark]{color-scheme:dark}
+.cc-pillar-grid{align-items:start}
+.cc-pillar-card .cc-panel-body{display:grid;gap:14px}
+.cc-pillar-card .cc-pillar-summary,.cc-pillar-card .cc-meta{margin:0}
+.cc-pillar-card .cc-empty{min-height:0;padding:0;text-align:left;align-items:flex-start}
+.cc-pillar-card .cc-pillar-details{margin-top:0;min-width:0}
+.cc-pillar-details>summary{padding:8px 0;min-height:40px;line-height:24px}
+.cc-pillar-details[open]>summary{margin-bottom:8px}
+.cc-pillar-details .cc-definition-list{margin:0}
+@media(max-width:650px){.cc-topbar .cc-icon-button{padding:7px}.cc-topbar .cc-inline{gap:4px}.cc-topbar strong{max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cc-root h1{font-size:1.7rem}.cc-widget>header h2{font-size:.875rem}}
+@media(max-width:380px){.cc-topbar{padding:0 8px;gap:4px}.cc-topbar .cc-inline{flex-wrap:nowrap;min-width:0}.cc-topbar .cc-inline:last-child{flex-shrink:0}.cc-topbar strong{max-width:42px}.cc-topbar .cc-button{min-width:44px;padding:8px}.cc-kpis{grid-template-columns:1fr}}
+@media(forced-colors:active){.cc-root :focus-visible,.cc-sheet :focus-visible,.cc-dialog :focus-visible{outline-color:Highlight}.cc-gauges path,.cc-rhythm i{stroke:CanvasText;border:1px solid CanvasText}}

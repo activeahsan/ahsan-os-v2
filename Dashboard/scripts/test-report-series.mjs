@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {reportSeriesLabel} from '../lib/report-series.ts';
+const keys=['time_in_bed|pulshealth|hours','time_in_bed|pulshealth|hours|synthetic-device-b','time_in_bed|pulshealth|hours|synthetic-device-a','sleep_duration|pulshealth|hours'];
+const before=JSON.stringify(keys);
+assert.match(reportSeriesLabel(keys[0],keys),/Legacy series/);
+assert.match(reportSeriesLabel(keys[1],keys),/Source-specific series 2/);
+assert.match(reportSeriesLabel(keys[2],keys),/Source-specific series 1/);
+assert.match(reportSeriesLabel(keys[3],keys),/Measured sleep/);
+assert.equal(new Set(keys.map(k=>reportSeriesLabel(k,keys))).size,4);
+assert.equal(JSON.stringify(keys),before);
+assert.ok(!reportSeriesLabel(keys[1],keys).includes('synthetic-device'));
+console.log('Report-series presentation checks passed; frozen keys unchanged.');

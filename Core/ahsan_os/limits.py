@@ -1,0 +1,4 @@
+"""Shared bounds at producer and validation boundaries."""
+ASSISTANT_HISTORY_LIMIT = 8
+ASSISTANT_HISTORY_MESSAGE_LIMIT = 16000
+ASSISTANT_HISTORY_TOTAL_LIMIT = 24000

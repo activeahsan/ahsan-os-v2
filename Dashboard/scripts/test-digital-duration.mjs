@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import vm from 'node:vm';
+const require=createRequire(import.meta.url),ts=require('typescript');
+const source=readFileSync(new URL('../components/command-center/digital-activity.tsx',import.meta.url),'utf8').split('\n').find(x=>x.startsWith('const hrs='));
+const out={};
+vm.runInNewContext(ts.transpileModule(source+'\nexports.format=hrs;',{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText,{exports:out,Number,Math});
+for(const [n,label] of [[0.043,'0.043s'],[55.759,'55.759s'],[0.000001,'0.000001s'],[0,'0s'],[60,'1m'],[3660,'1h 1m']])assert.equal(out.format(n),label);
+console.log(JSON.stringify({passed:6,kind:'actual dashboard formatter; fractional evidence is not displayed as zero'}));

@@ -1,0 +1,9 @@
+{
+  "id": "ahsan-os-sync",
+  "name": "Ahsan OS Sync",
+  "version": "0.1.0",
+  "minAppVersion": "1.11.4",
+  "description": "Revision-checked sync with your private Ahsan OS cloud vault.",
+  "author": "Ahsan OS",
+  "isDesktopOnly": false
+}

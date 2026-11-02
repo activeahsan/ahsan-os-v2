@@ -1,0 +1,47 @@
+from __future__ import annotations
+
+from typing import Any
+
+from sqlalchemy.orm import Session
+
+from ..models import ConnectionStatus, utc_now
+from ..operational_time import ensure_aware
+
+def effective_connection_status(row, now=None):
+    if row.manual_intervention_required or row.status in ('requires_authorization','error','offline'):
+        return row.status
+    if row.last_success_at is None:
+        return 'configured' if row.status!='unknown' else 'unknown'
+    age=((now or utc_now())-ensure_aware(row.last_success_at)).total_seconds()
+    threshold=300 if row.integration in ('windows_worker','cloud_worker') else 86400
+    if age>threshold:
+        return 'offline' if row.integration in ('windows_worker','cloud_worker') else 'stale'
+    return row.status
+
+
+def record_connection(
+    session: Session,
+    integration: str,
+    *,
+    status: str,
+    success: bool = False,
+    failure_category: str | None = None,
+    manual_intervention_required: bool = False,
+    details: dict[str, Any] | None = None,
+) -> ConnectionStatus:
+    row = session.get(ConnectionStatus, integration)
+    if row is None:
+        row = ConnectionStatus(integration=integration, status=status)
+        session.add(row)
+    row.status = status
+    row.last_attempt_at = utc_now()
+    if success:
+        row.last_success_at = utc_now()
+    row.failure_category = failure_category
+    row.manual_intervention_required = manual_intervention_required
+    if details is not None:
+        row.details = details
+    row.updated_at = utc_now()
+    session.flush()
+    return row
+

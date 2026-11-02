@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "partition": "incident-development-not-held-out",
+  "provider_calls": 0,
+  "sequences": [
+    {"id":"ACTION-01","messages":["Mark shower as complete"],"expect":"Same existing ID completed; no new commitment; one eligible award"},
+    {"id":"ACTION-02","messages":["I actually took a shower (photo caption)"],"expect":"Owner self-report, without downloading or interpreting the image"},
+    {"id":"SELECT-01","messages":["Mark shower as complete","hello","Second one"],"expect":"Second stored candidate completed; first unchanged"},
+    {"id":"SELECT-02","messages":["Mark shower as complete","the older one","Remove the other shower commitment","Confirm"],"expect":"Creation timestamps choose older; distinct removal; one award"},
+    {"id":"BATCH-01","messages":["Take any one, mark it complete, and delete the other","Confirm"],"expect":"Exact atomic completion/removal preview; distinct IDs; no title-based bulk cleanup"},
+    {"id":"RECEIPT-01","messages":["Remove Synthetic errand","Remove it","Confirm","Did removal fail?"],"expect":"One preview with original expiry; receipt explains removed ID, not title count"},
+    {"id":"GUARD-01","messages":["Prepare batch","Confirm (wrong reply, forwarded, stale, revoked, expired or legacy binding)"],"expect":"No canonical effects or award"},
+    {"id":"DATE-01","messages":["Mark an old commitment done","Yesterday"],"expect":"Date question preserves target; one historical completion"},
+    {"id":"FACTS-01","messages":["I finished showering. Mood 7 energy 6 stress 3. Plan to read tomorrow."],"expect":"Completion and pulse saved; new intention remains a separate preview"},
+    {"id":"FEEDBACK-01","messages":["Don't lie to me and hallucinate"],"expect":"Conversation retained, no unrelated activity or XP"}
+  ]
+}
