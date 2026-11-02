@@ -1,6 +1,93 @@
 # Desktop hosting and recovery
 
-Status: preparation only; activation paused by owner on November 2, 2026.
+## Current state — November 3, 2026
+
+Core and restored PostgreSQL run on this Windows desktop. The existing hosted
+owner-private dashboard and connector use https://desktop-839el8q.tailbb46be.ts.net
+as their backend. The dashboard address remains unchanged. Website version 35
+was redeployed with only AHSAN_CORE_URL changed (environment revision 4).
+Owner-only access and other secrets were preserved. An authenticated connector
+notification-status read succeeded through the externally hosted Site.
+
+The newer Railway archive has SHA256
+9698b7fc97a6c6be4ec8fe6feecb99604a5b43a6e7217b1df4df49df4cf2c257.
+All 42 tables and 19727 rows passed isolated rollback restoration and independent
+committed readback. Migration: 0014_journal_attachments. Counts: 2484 events,
+22 XP entries, 294 vault documents, 1219 vault revisions and zero attachments.
+Latest event creation in the source is October 29 at 11:32 UTC, not the export date.
+Both historical blocked Telegram inbound items remain blocked and untouched.
+The temporary public database endpoint was removed and independently verified.
+Railway API/worker remain offline; PostgreSQL was last SLEEPING. No resources
+or source databases were deleted.
+
+The owner has changed the notification channel to Discord. The local worker is
+DISABLED until bot ownership, private destination, delivery, incoming responses
+and approval controls are verified. No Telegram webhook was switched or test
+messages sent. Do not activate Telegram while preparing Discord.
+
+Runtime state is outside Git, in the original project's DesktopHost/production.
+The directory is restricted to this Windows user and SYSTEM. host.json contains
+paths/ports; configuration is encrypted in runtime-config.bin. Keep its matching
+host-encryption.key private and independently recoverable.
+
+Use deploy/windows/Manage.ps1 with -Manifest pointing at host.json and -Action
+Start, Stop, Restart, Status or Backup. Start is a request, not a readiness receipt.
+verify_host.py checks authenticated reads and anonymous rejection without printing
+personal content. AhsanOS-DesktopHost starts after Windows sign-in, not before it,
+and retries controller failures. API/worker child failures restart automatically.
+A Windows job prevents orphan children after a controller crash; restart verifies
+the exact PostgreSQL directory before adopting it. Normal restart passed; a full
+Windows reboot has not been tested. PostgreSQL and API listen only on loopback;
+HTTPS Funnel retains Core authentication and does not expose database TCP.
+
+Keep WORKER_JOBS_NOT_BEFORE: old outbox items remain intact but cannot execute or
+block new inbound messages. The eventual notification cutover must be prospective
+and identical on API/worker, skip expired slots and not replay old report alerts.
+Do not use activate_host.py --enable-worker until Discord checks pass. Existing
+policies, quiet hours, the 15-routine-message cap and canonical approval remain.
+
+The original deployment's environment name is staging and deliberately selects
+its staging bot token. Renaming it production selects an absent Telegram token;
+preserve this setting rather than changing the live bot identity accidentally.
+
+The installed Digital Activity bridge now targets the new HTTPS backend while
+retaining its DPAPI token, buffer, consent and policy. New installer ZIPs inject
+the configured Core URL. Verify heartbeat/upload separately from process startup.
+The retired Windows writer and legacy supervisor/sync tasks remain disabled.
+Device health/Obsidian configurations may still need the new server URL; do not
+rotate credentials or claim device delivery from server readback alone.
+
+Focused tests passed (49 passed, 3 skipped in the process/backup/accountability
+suite; subsequent boundary/report-guard and Digital Activity checks also passed).
+Finance, notification status, check-in context and journal-list reads returned
+200 over loopback and HTTPS. The portable frontend build passed using the frozen
+lock and existing pnpm cache. No synthetic personal records were posted.
+
+For another Windows PC, clone the private repository, run Setup.ps1, recover a
+complete encrypted archive and matching keys/config outside Git, run
+verify_recovery.py, then prepare_database.py into a NEW protected destination.
+Configure paths with configure_host.py. Stop the old host before starting another;
+update the existing hosted Site's backend URL and redeploy its saved version.
+Verify providers before enabling one worker. Never replay old approvals/queues.
+
+Backup writes encrypted authenticated streams under the runtime backups folder.
+The first desktop backup (SHA256
+69c4eb0b7ede96c1bc84f123ffef6614c0dc44b9c8aafd6dde3e36a8a95a6ef3)
+passed a separate PostgreSQL restore: 42 tables, 19799 rows, exact readback and
+test-schema rollback verified. This copy is still on this PC, not off-machine.
+No automatic deletion is installed. A verified off-machine backup destination is
+still required; do not upload private backups to a new destination without consent.
+GitHub contains source, not personal data or keys. Losing this PC before an
+off-machine copy is established remains a data-loss risk.
+
+Pending: Discord migration, real scheduled delivery, independent phone/laptop
+acceptance, device URL updates, full reboot and an off-machine backup copy.
+This temporary host requires power, internet, Windows awake/sign-in and Tailscale.
+
+## Archived preparation findings (superseded where noted above)
+
+The following records describe the earlier November 2 preparation stage, not
+the current running state.
 
 ## Components and access
 
@@ -15,7 +102,8 @@ remote dashboard access. Preserve owner authorization on connector writes.
 
 PostgreSQL and administration must bind to loopback. Public HTTPS access for
 external integrations is separate from private device-network dashboard access.
-Tailscale Serve and Funnel are candidates; neither is installed or activated yet.
+Tailscale is installed from the signature-verified official Windows installer;
+this PC still requires owner sign-in. Serve and Funnel are not configured.
 Funnel is publicly reachable and still requires application authentication.
 
 ## Current data evidence
@@ -64,6 +152,23 @@ Do not activate application services merely because the plan was changed.
 The copied dashboard connector checks passed 60 contract checks (82 tools),
 8 journal connector checks and 6 digital-duration checks. These are local tests,
 not live connector availability or remote access verification.
+
+The portable Python environment installed successfully from the pinned lock.
+The dashboard's frozen dependency install failed on registry timeouts; it did
+not complete. A Windows PowerShell/Node argument-quoting issue in the setup check
+was corrected before this install attempt. Do not treat dependency installation
+as application startup or a verified frontend build.
+
+The direct read-only database copy verified TLS using libpq verify-full and the
+authenticated provider CA, but stalled before a completeness footer. Its public
+endpoint was removed and removal independently verified before stopping the
+local exporter. Incomplete encrypted fragments remain outside Git and must never
+be used as recovery baselines. Authenticated, bounded-transfer recovery is pending.
+
+Backup batching is now explicitly bounded to 1–32 rows, defaulting to the existing
+one-row behavior. The optional batch and metadata-reader checks passed locally:
+12 tests passed and one PostgreSQL fixture case skipped. This does not verify a
+newer production export or replace the required complete-archive restore check.
 
 ## Safe recovery order
 
