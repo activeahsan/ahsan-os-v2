@@ -48,9 +48,22 @@ The retained Railway PostgreSQL volume is READY, approximately 477.57 MB, not
 marked for deletion in the inspected API response. Offline file access is refused
 until PostgreSQL has an active deployment. The owner approved switching the
 workspace to its $0 Free plan and temporarily running only PostgreSQL for export.
-The plan switch was verified as FREE; API and worker were still offline afterwards.
-Database-only export is the next recovery step. Do not activate application
-services merely because the plan was changed.
+The plan switch was verified as FREE. Railway unexpectedly resumed the old API
+and worker as part of that switch; both were promptly stopped and their offline
+state independently checked. New scheduler/action metadata may have been created
+during that brief resumption; do not treat those timestamps as owner activity.
+Read-only database metadata confirms 2484 events, with the latest event created
+October 29 at 11:32 UTC, so the newer database must be recovered before activation.
+Full exports inside the Free container failed with disk-space exhaustion and
+killed database backends. The owner subsequently approved a temporary
+password-protected, verified-TLS database endpoint solely for export, with removal
+and independent removal verification immediately afterwards. Endpoint attempts
+are recorded outside Git; no completed newer backup has yet been verified.
+Do not activate application services merely because the plan was changed.
+
+The copied dashboard connector checks passed 60 contract checks (82 tools),
+8 journal connector checks and 6 digital-duration checks. These are local tests,
+not live connector availability or remote access verification.
 
 ## Safe recovery order
 

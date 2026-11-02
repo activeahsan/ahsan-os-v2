@@ -32,7 +32,9 @@ def known_secrets(core):
             for key, value in obj.items():
                 if isinstance(value, (dict, list)):
                     collect(value)
-                elif any(x in key.upper() for x in ('SECRET', 'TOKEN', 'PRIVATE', 'ENCRYPTION_KEY', 'API_KEY')) and isinstance(value, str) and len(value) >= 16:
+                elif (not key.upper().endswith(('_PATH', '_DOMAIN', '_ID'))
+                      and any(x in key.upper() for x in ('SECRET', 'TOKEN', 'PRIVATE_KEY', 'ENCRYPTION_KEY', 'API_KEY', 'PASSWORD', 'DATABASE_URL'))
+                      and isinstance(value, str) and len(value) >= 16 and '${{' not in value):
                     values.append(value.encode())
         elif isinstance(obj, list):
             for value in obj:
@@ -48,6 +50,8 @@ def known_secrets(core):
         candidates = list((core.parent / 'Backups/cloud-snapshots').glob('pre-contract4-config-*.bin'))
         if candidates:
             collect(json.loads(box.decrypt(sorted(candidates)[-1].read_bytes())))
+        for captured in (core.parent / 'DesktopHost/recovery').glob('runtime-config-*.bin'):
+            collect(json.loads(box.decrypt(captured.read_bytes())))
         for name in ('cloud-vault-recovery.bin',):
             p = core / 'data/keys' / name
             if p.exists():
