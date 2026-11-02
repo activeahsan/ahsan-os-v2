@@ -20,8 +20,10 @@ def digest_file(path):
         for part in iter(lambda:f.read(1024*1024),b''):h.update(part)
     return h.hexdigest()
 
-def write_snapshot(engine,path,key):
+def write_snapshot(engine,path,key,*,batch_rows=1):
     from .cloud_backup import encode
+    if type(batch_rows) is not int or not 1 <= batch_rows <= 32:
+        raise ValueError('Backup fetch batch must be between 1 and 32 rows')
     h=hashlib.sha256();counts={};size=len(MAGIC)
     with open(path,'xb') as out,engine.connect() as conn:
         if engine.dialect.name=='postgresql':conn=conn.execution_options(isolation_level='REPEATABLE READ')
@@ -45,7 +47,7 @@ def write_snapshot(engine,path,key):
             for table in metadata.sorted_tables:
                 counts[table.name]=0;emit({'kind':'table','name':table.name})
                 query=select(table).order_by(*table.primary_key.columns)
-                rows=conn.execution_options(stream_results=True,yield_per=1).execute(query).mappings()
+                rows=conn.execution_options(stream_results=True,yield_per=batch_rows).execute(query).mappings()
                 for row in rows:
                     emit({'kind':'row','value':{k:encode(v) for k,v in row.items()}})
                     counts[table.name]+=1

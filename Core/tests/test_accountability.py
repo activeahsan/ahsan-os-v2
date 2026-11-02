@@ -233,6 +233,21 @@ def test_partial_snooze_expiry_rest_and_sleep(session,cfg,monkeypatch):
     profile.profile_data={**profile.profile_data,'rest_day_operational_date':None,'sleep_until':at('12:00').isoformat()}
     assert a.suppression(session,cfg,at('09:00'),r)=='sleeping'
 
+def test_desktop_cutover_does_not_alert_for_old_catchup_report(session,cfg):
+    from ahsan_os.models import ReportPeriod,ReportRevision
+    cfg.worker_jobs_not_before=at('12:00')
+    report=ReportPeriod(user_id=cfg.user_id,period_type='weekly',period_start=DAY-timedelta(days=14),
+        period_end=DAY-timedelta(days=8),operational_timezone='Asia/Karachi',
+        state='published_quantitative',published_at=at('14:30'),
+        policy_meta={'publication_at':at('08:00',DAY-timedelta(days=7)).isoformat()})
+    session.add(report);session.flush()
+    session.add(ReportRevision(report_id=report.report_id,revision_number=1,revision_type='quantitative',
+        input_hash='c'*64,change_summary='Synthetic recovery',local_context_status='missing',
+        model_version='none',scoring_version='synthetic',published_at=at('14:30')))
+    session.flush()
+    assert a.schedule(session,cfg,at('14:30'))==0
+    assert jobs(session)==[]
+
 def test_short_reply_is_checkin_but_journal_reply_is_not(session,cfg,monkeypatch):
     from ahsan_os.services import telegram_checkins as tc
     monkeypatch.setattr(tc,'utc_now',lambda:at('06:01'))

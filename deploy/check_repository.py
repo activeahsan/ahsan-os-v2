@@ -52,6 +52,9 @@ def known_secrets(core):
             collect(json.loads(box.decrypt(sorted(candidates)[-1].read_bytes())))
         for captured in (core.parent / 'DesktopHost/recovery').glob('runtime-config-*.bin'):
             collect(json.loads(box.decrypt(captured.read_bytes())))
+        for name in ('runtime-config.bin','database-config.bin'):
+            captured=core.parent/'DesktopHost/production'/name
+            if captured.exists():collect(json.loads(box.decrypt(captured.read_bytes())))
         for name in ('cloud-vault-recovery.bin',):
             p = core / 'data/keys' / name
             if p.exists():
@@ -67,7 +70,8 @@ def scan(core=None):
     count = 0
     for path in ROOT.rglob('*'):
         rel = path.relative_to(ROOT)
-        if not path.is_file() or any(part in IGNORE for part in rel.parts):
+        retained_build_sources={'Dashboard/build/sites-vite-plugin.ts','Dashboard/build/sites-vite-plugin.LICENSE'}
+        if not path.is_file() or (any(part in IGNORE for part in rel.parts) and rel.as_posix() not in retained_build_sources):
             continue
         count += 1
         if path.suffix.lower() in FORBIDDEN or (path.name.startswith('.env') and path.name != '.env.example') or path.name.startswith('.dev.vars'):

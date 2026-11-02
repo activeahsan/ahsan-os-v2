@@ -22,6 +22,18 @@ def test_stream_exact_restore_and_legacy_dispatch(session,settings,tmp_path):
     assert restore_isolated(p.read_bytes(),key)['verified_rows']==info['rows']
     assert session.scalar(select(func.count()).select_from(CloudVault))==1
 
+def test_bounded_batch_preserves_exact_stream(session,settings,tmp_path):
+    populated(session,settings);key=generate_symmetric_key();p=tmp_path/'batched'
+    info=write_snapshot(session.get_bind(),p,key,batch_rows=32)
+    assert restore_verify(p,key)['verified_rows']==info['rows']
+
+@pytest.mark.parametrize('batch',[0,33,True,1.5])
+def test_invalid_batch_rejected_before_output(session,tmp_path,batch):
+    p=tmp_path/'invalid'
+    with pytest.raises(ValueError):
+        write_snapshot(session.get_bind(),p,generate_symmetric_key(),batch_rows=batch)
+    assert not p.exists()
+
 @pytest.mark.parametrize('damage',['truncate','tamper','trailing','wrong_key'])
 def test_stream_rejects_damage(session,settings,tmp_path,damage):
     populated(session,settings);key=generate_symmetric_key();p=tmp_path/'encrypted';write_snapshot(session.get_bind(),p,key)

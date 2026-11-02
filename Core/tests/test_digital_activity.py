@@ -130,6 +130,16 @@ def test_collection_never_starts_before_pairing():
     assert bridge.collection_start(START+timedelta(microseconds=1))==START+timedelta(minutes=5)
     assert bridge.collection_start(START+timedelta(minutes=4,seconds=59))==START+timedelta(minutes=5)
 
+def test_installer_uses_configured_backend_not_retired_host(settings):
+    import io,zipfile
+    from ahsan_os.api import digital_collector_installer
+    settings.public_base_url='https://synthetic-desktop.example/'
+    response=digital_collector_installer(authorization='Bearer '+settings.core_service_secret,settings=settings)
+    with zipfile.ZipFile(io.BytesIO(response.body)) as archive:
+        source=archive.read('bridge.py').decode()
+    assert "API='https://synthetic-desktop.example'" in source
+    assert 'api-production-c68a.up.railway.app' not in source
+
 def test_pre_registration_not_zero_history_and_watchlist(session,cloud):
     reg=enrolled(session,cloud);row=d.authenticate(session,cloud,reg['pairing_token'])
     result=d.read(session,cloud,{'date_from':'2026-10-14','date_to':'2026-10-20'})

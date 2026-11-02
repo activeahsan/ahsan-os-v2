@@ -120,7 +120,7 @@ def execute(session,s,op,p,source):
                 'ciphertext':pack({'label':p['label'],'consent_scope':'own Windows user, executable names and domain-only evidence; no titles/URLs'},s)})
         session.add(row);session.flush()
         return {'type':op,'state':'registered_not_connected','device_id':row.action_id,'revision':1,
-            'pairing_token':'aosda.'+row.action_id+'.'+secret,'api_base':'https://api-production-c68a.up.railway.app',
+            'pairing_token':'aosda.'+row.action_id+'.'+secret,'api_base':s.public_base_url.rstrip('/'),
             'notice':'Sensitive collector-only credential. Paste into Windows setup, never a command argument. No data collected yet. No XP.'}
     if op=='digital_policy':
         old=policy(session,s);p={**p,'revision':old['revision']+1}

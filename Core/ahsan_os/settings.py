@@ -37,6 +37,16 @@ class Settings(BaseSettings):
     # Existing deployments retain normal behavior. Approved restoration explicitly
     # starts in observe mode, which performs no maintenance or provider work.
     worker_execution_mode: Literal['normal', 'observe', 'recover'] = 'normal'
+    # Desktop recovery must not replay the retained historical outbox. Unset on
+    # existing installations; set explicitly to the replacement-host boundary.
+    worker_jobs_not_before: datetime | None = None
+
+    @field_validator('worker_jobs_not_before')
+    @classmethod
+    def aware_worker_boundary(cls, value):
+        if value is not None and (value.tzinfo is None or value.utcoffset() is None):
+            raise ValueError('Worker recovery boundary must be timezone-aware')
+        return value
     worker_recovery_action_id: str = ''
     worker_recovery_fingerprint: str = ''
 

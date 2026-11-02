@@ -1672,5 +1672,9 @@ def digital_collector_installer(authorization:str|None=Header(default=None),sett
     with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED) as z:
         for name in ('bridge.py','Setup.ps1','Start Setup.cmd','Control.ps1','README.md'):
             if not (folder/name).is_file():raise HTTPException(503,'Installer package unavailable')
-            z.write(folder/name,name)
+            if name=='bridge.py':
+                content=(folder/name).read_text(encoding='utf-8')
+                content=re.sub(r'^API=.*$',lambda _: 'API='+repr(settings.public_base_url.rstrip('/')),content,count=1,flags=re.MULTILINE)
+                z.writestr(name,content)
+            else:z.write(folder/name,name)
     return Response(out.getvalue(),media_type='application/zip',headers={'Content-Disposition':'attachment; filename="AhsanOS-Digital-Bridge.zip"','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'})

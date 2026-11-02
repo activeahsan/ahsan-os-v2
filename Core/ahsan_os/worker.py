@@ -47,7 +47,7 @@ def _backoff(attempts: int) -> timedelta:
     return timedelta(seconds=min(3600, 2 ** min(attempts, 10)))
 
 
-def requeue_stale_jobs(session, *, stale_after: timedelta = timedelta(minutes=10), user_id=None, chat_id=None) -> int:
+def requeue_stale_jobs(session, *, stale_after: timedelta = timedelta(minutes=10), user_id=None, chat_id=None, not_before=None) -> int:
     cutoff = utc_now() - stale_after
     jobs = list(
         session.scalars(
@@ -57,6 +57,7 @@ def requeue_stale_jobs(session, *, stale_after: timedelta = timedelta(minutes=10
                     ProjectionOutbox.user_id.is_(None) & ProjectionOutbox.event_id.is_(None) &
                     (chat_id is not None) & (cast(ProjectionOutbox.payload['chat_id'].as_string(),String)==str(chat_id))) if user_id else True,
                 ProjectionOutbox.status == "processing",
+                ProjectionOutbox.created_at >= not_before if not_before is not None else True,
                 ProjectionOutbox.locked_at < cutoff,
             )
         )
@@ -103,6 +104,7 @@ def process_one_job() -> bool:
                 if classify(session.get(ProjectionOutbox,identity)) == 'expired']
         incoming_busy=bool(session.scalar(select(ProjectionOutbox.job_id).where(
             ProjectionOutbox.user_id==settings.user_id,ProjectionOutbox.target=='telegram_inbound',
+            ProjectionOutbox.created_at >= settings.worker_jobs_not_before if settings.worker_jobs_not_before is not None else True,
             ProjectionOutbox.status=='processing').limit(1)))
         from sqlalchemy.orm import aliased
         inbound=aliased(ProjectionOutbox)
@@ -110,6 +112,7 @@ def process_one_job() -> bool:
         approved_date_releases=select(CoachAction.action_id).where(CoachAction.user_id==settings.user_id,
             CoachAction.action_type=='date_projection_release',CoachAction.status.in_(['confirmed','completed']))
         earliest_inbound=select(inbound.job_id).where(inbound.user_id==settings.user_id,
+            inbound.created_at >= settings.worker_jobs_not_before if settings.worker_jobs_not_before is not None else True,
             inbound.target=='telegram_inbound',inbound.status=='pending',inbound.available_at<=utc_now())\
             .order_by(inbound.payload['update_id'].as_integer(),inbound.created_at,inbound.job_id).limit(1).scalar_subquery()
         job = session.scalar(
@@ -121,6 +124,7 @@ def process_one_job() -> bool:
                     (settings.telegram_allowed_user_id is not None) &
                     (cast(ProjectionOutbox.payload['chat_id'].as_string(),String)==str(settings.telegram_allowed_user_id))),
                 ProjectionOutbox.status == "pending",
+                ProjectionOutbox.created_at >= settings.worker_jobs_not_before if settings.worker_jobs_not_before is not None else True,
                 or_(ProjectionOutbox.available_at <= utc_now(),
                     ProjectionOutbox.job_id.in_(expired_recovery_ids)),
                 or_(ProjectionOutbox.event_id.is_(None),ProjectionOutbox.event_id.not_in(DATE_REPAIR_HOLDS),
@@ -453,7 +457,7 @@ def maintenance_tick() -> None:
             'time_policy_configured':bool(settings.calendar_day_effective_at),'anomaly_outreach_enabled':settings.proactive_anomalies_enabled})
         from .services.conversation_history import encrypt_legacy_turns
         from .services.worker_recovery import date_repairs_pending
-        jobs=[('recovery',lambda:requeue_stale_jobs(session,user_id=settings.user_id,chat_id=settings.telegram_allowed_user_id)),
+        jobs=[('recovery',lambda:requeue_stale_jobs(session,user_id=settings.user_id,chat_id=settings.telegram_allowed_user_id,not_before=settings.worker_jobs_not_before)),
               ('legacy_turn_privacy',lambda:encrypt_legacy_turns(session,settings)),
               ('retention',lambda:process_envelope_retention(session, telegram_chat_id=settings.telegram_allowed_user_id)),
               ('registry',lambda:seed_behavioral_registry(session)),

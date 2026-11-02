@@ -391,6 +391,13 @@ def schedule(db,s,now=None):
             if row:candidates.append((r,row))
     if p.reports:
         for report in db.scalars(select(ReportPeriod).where(ReportPeriod.user_id==s.user_id,ReportPeriod.published_at>=activation,ReportPeriod.state.in_(['published_quantitative','published_enriched']))):
+            # A replacement host can finish an older collecting report. Its
+            # publication is valid, but is not authorization to replay an alert.
+            if s.worker_jobs_not_before is not None:
+                from .report_periods_v2 import publication_at
+                from .reporting import first_sunday_after
+                expected=publication_at(report) or datetime.combine(first_sunday_after(report.period_end),time(17),ZoneInfo(report.operational_timezone))
+                if ensure_aware(expected)<ensure_aware(s.worker_jobs_not_before):continue
             rev=db.scalar(select(ReportRevision).where(ReportRevision.report_id==report.report_id).order_by(ReportRevision.revision_number).limit(1))
             if not rev:continue
             due=ensure_aware(report.published_at);expiry=due+timedelta(days=7)
