@@ -2,6 +2,37 @@
 
 ## Current state — November 3, 2026
 
+### Connections check — November 4
+
+The Connections API now omits retired Windows-writer/Obsidian and replaced
+Telegram entries without deleting their durable history. PulsHealth is hidden
+only after a successful HealthySync receipt and matching Apple Health transport;
+configuration alone does not establish replacement. Active Google authorization
+errors and stale vault freshness remain visible. The dashboard uses HealthySync
+instructions and labels the running local worker as Desktop worker.
+
+Actual phone backfill has now been accepted: 65 HealthySync upload receipts,
+with daily quantity evidence through November 3 and heart-rate evidence into
+November 4. This supersedes the receiver-only handoff below; missing sleep
+stages/workouts are still unknown. Five November 3 reminder slots have sent
+receipts; November 4 slots are scheduled. No post-cutover failed/blocked/retry
+outbox rows were found. These receipts do not establish phone push acceptance.
+
+Four connection-visibility regressions and nine existing health/no-paid-AI tests
+passed. Core restarted through its existing scheduled task; public authenticated
+finance/journal/notification reads and anonymous rejection passed. Counts remained
+2549 events, 22 XP, 294 vault documents, 1219 revisions, migration 0014; both
+historical blocked intakes stayed untouched. No schedules or credentials changed.
+
+Google reconnect currently returns redirect_uri_mismatch. The configured exact
+callback is https://desktop-839el8q.tailbb46be.ts.net/oauth/google/callback;
+register it on the existing Google OAuth web client before retrying sign-in.
+Keep other redirect URIs/scopes unchanged. Google Drive backup is still enabled
+in recovered configuration but unauthorized, despite local backups being the
+owner-selected recovery destination; do not upload or hide that warning. Its
+retirement or reauthorization needs an explicit owner choice. Local daily backups
+continue independently. Cloud vault capacity is repaired, not fresh-sync verified.
+
 ### HealthySync receiver
 
 HealthySync (App Store app 6776575569, Yash Garg) replaces the paid full-history

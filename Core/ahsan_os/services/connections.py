@@ -31,6 +31,30 @@ def connection_snapshot(row, settings):
         'details':{**row.details,**({'retired':True,'reason':'Replaced by desktop Core/Discord; retained history, not an active sync dependency.'} if retired else {})}}
 
 
+def active_connection_snapshots(rows, settings):
+    """Hide retired display entries without changing durable connection history.
+
+    PulsHealth is replaced only after an accepted HealthySync upload actually
+    supplies the Apple Health projection. Configuration alone is not migration.
+    Active authorization errors must remain visible.
+    """
+    rows = list(rows)
+    indexed = {row.integration: row for row in rows}
+    healthy = indexed.get('healthysync')
+    apple = indexed.get('apple_health')
+    replaced_health = bool(healthy is not None and healthy.last_success_at is not None
+        and apple is not None and (apple.details or {}).get('transport') == 'healthysync')
+    snapshots = []
+    for row in rows:
+        snapshot = connection_snapshot(row, settings)
+        if snapshot['details'].get('retired'):
+            continue
+        if row.integration == 'pulshealth' and replaced_health:
+            continue
+        snapshots.append(snapshot)
+    return snapshots
+
+
 def record_connection(
     session: Session,
     integration: str,

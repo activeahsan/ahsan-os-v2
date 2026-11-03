@@ -1506,8 +1506,8 @@ def _dashboard_view(session: Session, settings: Settings, view: str) -> dict[str
         return {"events": [serialize_event(item) for item in rows]}
     if view == "connections":
         rows = list(session.scalars(select(ConnectionStatus).order_by(ConnectionStatus.integration)))
-        from .services.connections import connection_snapshot
-        return {"connections": [connection_snapshot(r,settings) for r in rows]}
+        from .services.connections import active_connection_snapshots
+        return {"connections": active_connection_snapshots(rows, settings)}
     if view == "privacy":
         count = session.scalar(select(func.count()).select_from(EncryptedEnvelope).where(EncryptedEnvelope.user_id == settings.user_id)) or 0
         oldest = session.scalar(select(func.min(EncryptedEnvelope.expires_at)).where(EncryptedEnvelope.user_id == settings.user_id))
