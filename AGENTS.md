@@ -41,4 +41,5 @@ for quest/evidence invariants. No automatic quest acceptance,
 extra quest XP, causal percentages or diagnoses. Preserve report snapshots and
 ordinary-device write protection; journal edits need exact review/confirmation.
 The clean Obsidian workspace is F:\Ahsan OS\Notes, never the Private root.
-Pairing/initial device download is still unverified until a fresh device receipt.
+Desktop pairing/download verified November 4: 293 active notes match Core exactly,
+device acknowledged cursor 1220. Phone sync and real owner edits remain separate.

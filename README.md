@@ -28,8 +28,9 @@ See docs/OPERATIONS.md before running anything.
 The coaching-loop release adds contextual evidence reads, separately approved
 ChatGPT analyses and a competitive, evidence-linked quest board without paid AI
 or duplicate XP. Reviews keep immutable numbers and six readable coaching sections.
-A dedicated Obsidian notebook is prepared at F:\Ahsan OS\Notes; its first secure
-pairing/download remains an owner-device acceptance step, not a completed sync.
+A dedicated Obsidian notebook is paired at F:\Ahsan OS\Notes. Its first desktop
+download passed exact readback for all 293 active documents at cursor 1220;
+iPhone download and real owner editing remain separate acceptance checks.
 
 Encrypted local backups run daily at 03:00 Asia/Karachi while signed in. The owner
 chose local-only storage: these copies cannot protect against loss of this PC or

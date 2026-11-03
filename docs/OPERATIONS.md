@@ -88,6 +88,16 @@ database, note revisions, device records and receipts. Disable only the new plug
 if necessary; never restore the retired writer or replay historical queues. The
 old Obsidian registration map is retained, not automatically restored over edits.
 
+Device acceptance update: November 4 at 03:26 Karachi, the owner paired the new
+Notes notebook. Independent read-only verification found its fresh device receipt
+acknowledged cursor 1220/1220. All 293 non-archived documents exist locally and
+match Core's UTF-8 text exactly, including the published weekly-review mirror.
+The first text-mode comparison normalized Windows line endings; a byte-preserving
+UTF-8 comparison confirmed zero actual differences. Two archived documents were
+correctly excluded. No records were rewritten to obtain this result. Desktop
+download is verified; iPhone download and a real owner editing round-trip remain
+separate acceptance checks.
+
 ### Connections check — November 4
 
 Vault clarification: the encrypted vault is still the canonical document store
