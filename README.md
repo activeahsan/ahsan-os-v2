@@ -13,9 +13,12 @@ authenticated HTTPS backend. All 42 recovered tables and 19727 rows passed exact
 committed readback. The last recorded event creation in that recovery source is
 October 29; this is not evidence that activity continued through the export date.
 
-The owner has requested replacing Telegram with Discord. The local worker is
-disabled until that channel is connected and verified. No historical queues are
-to be replayed. See docs/OPERATIONS.md before running anything.
+Discord now replaces Telegram through an owner-and-bot-only #accountability
+channel. A real owner /help and reply passed. The desktop worker activated
+prospectively on November 3 at 17:08:50 Asia/Karachi; the authenticated connector
+reports Discord enabled and future slots scheduled. Scheduled phone push and
+voice-note acceptance remain real-use checks. No historical queues were replayed.
+See docs/OPERATIONS.md before running anything.
 
 ## Layout
 

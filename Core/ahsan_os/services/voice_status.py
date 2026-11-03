@@ -2,10 +2,12 @@
 import re
 import uuid
 from ..models import JobRun,utc_now
+from .message_channel import channel,source_name
 
 
 def identity(settings,message_id):
-    return str(uuid.uuid5(uuid.NAMESPACE_URL,f'ahsan-voice:{settings.user_id}:{message_id}'))
+    prefix='ahsan-discord-voice' if channel()=='discord' else 'ahsan-voice'
+    return str(uuid.uuid5(uuid.NAMESPACE_URL,f'{prefix}:{settings.user_id}:{message_id}'))
 
 
 def update(session,settings,message,source_id,stage,category=None):
@@ -14,7 +16,7 @@ def update(session,settings,message,source_id,stage,category=None):
     key=identity(settings,message_id)
     row=session.get(JobRun,key)
     if row is None:
-        row=JobRun(run_id=key,job_name='telegram_voice',status=stage,
+        row=JobRun(run_id=key,job_name=source_name('telegram_voice'),status=stage,
             detail={'owner':settings.user_id,'message_id':message_id,'source_event_id':source_id})
         session.add(row)
     row.status=stage

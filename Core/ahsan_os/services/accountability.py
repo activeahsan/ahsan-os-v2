@@ -487,7 +487,7 @@ def read(db,s,name,args):
     p,version=policy(db,s);rows=[workflow(db,s,args['workflow_id'])] if args.get('workflow_id') else list(db.scalars(select(JobRun).where(JobRun.job_name=='accountability_workflow',JobRun.detail['owner'].as_string()==s.user_id).order_by(JobRun.started_at.desc()).limit(60)))
     ids={r.run_id for r in rows if not args.get('on') or r.detail['on']==args['on']}
     slots=list(db.scalars(select(JobRun).where(JobRun.job_name=='accountability_slot',JobRun.detail['owner'].as_string()==s.user_id).order_by(JobRun.started_at.desc()).limit(300)))
-    return {'enabled':enabled(s),'policy_revision':version,'policy':p.model_dump(mode='json'),'workflows':[{'workflow_id':r.run_id,'state':r.status,**r.detail} for r in rows if r.run_id in ids],'slots':[{'slot_id':r.run_id,'state':r.status,**{k:v for k,v in r.detail.items() if k!='callback_token'}} for r in slots if r.detail['workflow_id'] in ids],'notice':'Delivery is not user completion. No background model calls or ChatGPT message injection.'}
+    return {'enabled':enabled(s),'channel':s.notification_channel,'policy_revision':version,'policy':p.model_dump(mode='json'),'workflows':[{'workflow_id':r.run_id,'state':r.status,**r.detail} for r in rows if r.run_id in ids],'slots':[{'slot_id':r.run_id,'state':r.status,**{k:v for k,v in r.detail.items() if k!='callback_token'}} for r in slots if r.detail['workflow_id'] in ids],'notice':'Delivery is not user completion. No background model calls or ChatGPT message injection.'}
 def callback(db,s,update):
     cb=update.get('callback_query')
     if not isinstance(cb,dict) or type(update.get('update_id')) is not int:return None
@@ -505,6 +505,8 @@ def callback(db,s,update):
     if a.detail['policy_revision']!=policy(db,s)[1]:raise ValueError('Notification policy changed; retrieve current workflow')
     job=db.get(ProjectionOutbox,a.detail.get('job_id'))
     if not job or msg.get('message_id') not in job.payload.get('message_ids',[]):raise ValueError('Callback must reference the delivered message')
+    if update.get('transport')=='discord' and (job.payload.get('delivery_channel')!='discord' or job.payload.get('discord_dm_channel_id')!=s.discord_dm_channel_id):
+        raise ValueError('Discord callback delivery binding mismatch')
     r=workflow(db,s,a.detail['workflow_id'])
     result=control(db,s,{'workflow_id':r.run_id,'expected_revision':r.detail['revision'],'action':'snooze' if data[3]=='s' else 'dismiss','minutes':60})
     store(db,s,'notification_callback',key,result)

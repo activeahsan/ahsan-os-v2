@@ -14,11 +14,13 @@ owner-private Sites dashboard/connector now point to its authenticated HTTPS
 Funnel. Do not create a replacement website or change its audience.
 
 The owner has changed the notification channel from Telegram to Discord.
-The local worker remains DISABLED pending a verified Discord integration. Do not
-activate Telegram delivery, replay old queues, or change the two blocked inbound
-items. Implement Discord owner authentication, equivalent completion/approval
-controls and provider-denied tests before enabling prospective notifications.
-Do not claim Discord is connected until its bot and owner have been verified.
+The local worker is enabled prospectively from November 3, 17:08:50 Asia/Karachi.
+Discord bot/owner/private-channel permissions, actual /help reply, fresh worker
+heartbeat and authenticated external connector readback passed. Do not activate
+Telegram, replay old queues or change the two retained blocked inbound items.
+Keep the pinned owner/private destination checks and exact canonical approvals.
+Phone push, natural scheduled delivery and voice acceptance are separate from
+the verified server exchange; do not claim those have been observed yet.
 
 Core requires Python 3.13+ and PostgreSQL for production. Install Core/requirements.txt
 inside Core/.venv. Dashboard requires Node 22.13+ and the pinned pnpm version from

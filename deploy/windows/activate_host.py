@@ -23,9 +23,22 @@ def activate(manifest_path,source_config,*,enable_worker=False):
         if enable_worker:values['ACCOUNTABILITY_EFFECTIVE_AT']=cutover.isoformat()
         previous=os.environ.copy()
         try:
-            os.environ.clear();os.environ.update(values)
+            # Match the supervisor's environment: Windows DNS requires system
+            # variables such as SystemRoot. Clearing them breaks fresh lookups.
+            os.environ.update(values)
             s=Settings(_env_file=None);s.validate_for_cloud()
-            if not telegram_token(s):raise ValueError('Configured Telegram token unavailable')
+            if s.notification_channel=='discord':
+                from ahsan_os.services.discord_channel import configured,verify_destination
+                import asyncio
+                if not configured(s):raise ValueError('Configured Discord destination unavailable')
+                if enable_worker:
+                    asyncio.run(verify_destination(s))
+                    gateway=json.loads((state/'discord-gateway-status.json').read_text())
+                    if (gateway.get('state')!='connected' or gateway.get('channel_id')!=s.discord_dm_channel_id
+                            or gateway.get('guild_id','')!=s.discord_guild_id
+                            or datetime.now(timezone.utc)-datetime.fromisoformat(gateway['at'])>timedelta(minutes=2)):
+                        raise ValueError('Fresh matching Discord gateway required before activation')
+            elif not telegram_token(s):raise ValueError('Configured Telegram token unavailable')
             if s.openai_monthly_hard_ceiling_usd!=5:raise ValueError('Preserved spending ceiling check failed')
         finally:
             os.environ.clear();os.environ.update(previous)

@@ -20,10 +20,36 @@ The temporary public database endpoint was removed and independently verified.
 Railway API/worker remain offline; PostgreSQL was last SLEEPING. No resources
 or source databases were deleted.
 
-The owner has changed the notification channel to Discord. The local worker is
-DISABLED until bot ownership, private destination, delivery, incoming responses
-and approval controls are verified. No Telegram webhook was switched or test
-messages sent. Do not activate Telegram while preparing Discord.
+The owner has changed the notification channel to Discord. Bot ownership and its
+encrypted token are verified. Discord rejected owner-to-bot DMs, so the owner
+approved a locked #accountability channel in their Ahsan OS server. Readback
+verified the server owner, @everyone visibility denial and explicit bot access;
+no Administrator permission is granted. Only the verified owner in that exact
+channel is accepted. Message Content Intent is required; Presence and Members
+intents remain off. Every send and incoming execution rechecks channel privacy.
+The actual owner /help and its Discord reply passed, with canonical events and XP
+unchanged. The worker activated prospectively November 3 at 17:08:50 Asia/Karachi.
+Fresh readback shows cloud_worker healthy, Discord connected and the authenticated
+hosted connector reporting enabled=true, channel=discord and future delivery
+slots. Missed morning slots were not queued. Do not activate Telegram or replay
+old queues. Mobile push, actual scheduled follow-ups/buttons and voice acceptance
+remain real-use checks; isolated tests are not evidence of phone acceptance.
+
+Discord reuses Core's encrypted outbox and exact preview/confirmation controls.
+Legacy internal target names such as telegram and DISCORD_DM_CHANNEL_ID remain
+for compatibility; the configured physical channel and new record provenance
+are Discord. Guild destinations additionally require DISCORD_GUILD_ID. Changing
+provider blocks old provider-bound jobs instead of rerouting them. Routine
+envelopes use one physical Discord message (longer text uses an embed), retaining
+the shared daily cap. Unknown delivery outcomes are blocked for receipt review.
+General file attachments are not silently read or saved; supported voice notes
+are fetched only from the pinned owner's message with bounded downloads.
+
+bind_discord_private_channel.py verifies an already-created private channel before
+changing encrypted destination configuration. verify_discord_help.py can process
+one exact recent owner-sent /help and its reply while the worker is paused; it
+never starts maintenance or drains unrelated queues. Inspect receipts after any
+uncertain result; never blindly resend. These helpers print only safe metadata.
 
 Runtime state is outside Git, in the original project's DesktopHost/production.
 The directory is restricted to this Windows user and SYSTEM. host.json contains
@@ -43,7 +69,7 @@ HTTPS Funnel retains Core authentication and does not expose database TCP.
 Keep WORKER_JOBS_NOT_BEFORE: old outbox items remain intact but cannot execute or
 block new inbound messages. The eventual notification cutover must be prospective
 and identical on API/worker, skip expired slots and not replay old report alerts.
-Do not use activate_host.py --enable-worker until Discord checks pass. Existing
+Do not reset the active cutover or rerun activation without a reviewed reason. Existing
 policies, quiet hours, the 15-routine-message cap and canonical approval remain.
 
 The original deployment's environment name is staging and deliberately selects
@@ -80,7 +106,17 @@ still required; do not upload private backups to a new destination without conse
 GitHub contains source, not personal data or keys. Losing this PC before an
 off-machine copy is established remains a data-loss risk.
 
-Pending: Discord migration, real scheduled delivery, independent phone/laptop
+Discord checks passed 130 focused cases with isolated PostgreSQL, including the
+64-bit snowflake claim regression. Subsequent reply/voice-reference checks passed
+(57 passed, 3 PostgreSQL cases skipped in that SQLite run); a Windows activation
+environment regression also passed. The original 32-bit JSON order cast rejected
+Discord IDs before any send; it now uses BIGINT. Clearing Windows environment
+variables broke fresh DNS lookups in the activation helper; it now matches the
+supervisor's preserved environment. A known-secret scan checked 537 source files
+against 21 locally available private values with no findings. No paid model tests
+or synthetic personal production records were used.
+
+Pending: real scheduled delivery, independent phone/laptop
 acceptance, device URL updates, full reboot and an off-machine backup copy.
 This temporary host requires power, internet, Windows awake/sign-in and Tailscale.
 

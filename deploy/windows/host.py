@@ -102,16 +102,19 @@ def run(manifest,state,config):
         python=str(REPO/'Core/.venv/Scripts/python.exe')
         commands={'api':[python,'-m','uvicorn','ahsan_os.api:app','--host','127.0.0.1',
             '--port',str(manifest['api_port']),'--no-access-log'],
-            'worker':[python,'-m','ahsan_os.worker']}
+            'worker':[python,'-m','ahsan_os.worker'],
+            'discord':[python,'-m','ahsan_os.discord_gateway']}
         while not (state/'stop.request').exists():
             for role,args in commands.items():
                 if role=='worker' and not manifest.get('worker_enabled',False):continue
+                if role=='discord' and not manifest.get('discord_gateway_enabled',False):continue
                 if role=='worker' and datetime.now(timezone.utc)<worker_after:continue
                 child=children.get(role)
                 if child is not None and child.poll() is None:continue
                 if child is not None:log(state,role,'exited',child.returncode)
                 if time.monotonic()-last_start.get(role,-60)<30:continue
-                env=os.environ.copy();env.update({k:str(v) for k,v in config[role].items()})
+                env=os.environ.copy();env.update({k:str(v) for k,v in config['worker' if role=='discord' else role].items()})
+                env['AHSAN_DESKTOP_STATE']=str(state)
                 if not env.get('WORKER_JOBS_NOT_BEFORE'):
                     raise ValueError('Historical queue exclusion boundary is required')
                 if role=='worker' and env.get('WORKER_EXECUTION_MODE')!='normal':
@@ -126,7 +129,7 @@ def run(manifest,state,config):
                 'worker_effective_at':manifest['worker_effective_at']}),encoding='utf-8')
             time.sleep(2)
     finally:
-        for role in ('worker','api'):
+        for role in ('discord','worker','api'):
             child=children.get(role)
             if child is not None and child.poll() is None:
                 child.terminate()

@@ -93,7 +93,8 @@ def upsert_private_document(
     source_created_at: datetime | str | None = None,
 ) -> tuple[PrivateMemoryDocument, bool]:
     """Encrypt and upsert one private document without persisting plaintext."""
-
+    from .message_channel import source_name
+    source=source_name(source)
     _key_bytes(settings)
     if not document_id or len(document_id) > 256:
         raise ValueError("invalid private document id")
@@ -196,7 +197,7 @@ def search_private_memory(
     stmt = select(PrivateMemoryDocument).where(
         PrivateMemoryDocument.user_id == settings.user_id,
         PrivateMemoryDocument.deleted_at.is_(None),
-        ~((PrivateMemoryDocument.source=='telegram') & (PrivateMemoryDocument.privacy_class=='local_only')),
+        ~((PrivateMemoryDocument.source.in_(['telegram','discord'])) & (PrivateMemoryDocument.privacy_class=='local_only')),
     )
     if settings.cloud_vault_materialization_enabled:
         # Keep legacy indexes intact for rollback, but do not return two copies
@@ -272,7 +273,7 @@ def read_confirmed_save(session: Session, settings: Settings, document_id: str, 
         raise ConnectorError('record_unavailable','private_memory_read')
     row=session.scalar(select(PrivateMemoryDocument).where(
         PrivateMemoryDocument.user_id==settings.user_id,PrivateMemoryDocument.document_id==document_id,
-        PrivateMemoryDocument.source=='telegram',PrivateMemoryDocument.document_type=='telegram_memory',
+        PrivateMemoryDocument.source.in_(['telegram','discord']),PrivateMemoryDocument.document_type=='telegram_memory',
         PrivateMemoryDocument.privacy_class!='local_only',PrivateMemoryDocument.deleted_at.is_(None)))
     if row is None or revision is not None and revision!=row.revision:
         raise ConnectorError('record_unavailable','private_memory_read')

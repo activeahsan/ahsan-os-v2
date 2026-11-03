@@ -40,6 +40,7 @@ from .conversation_history import owned_conversations, history_messages, store_p
 from .telegram_delivery import queue_private_reply
 from vault_actions import requested_save
 from .conversation_contract import bounded_turn
+from .message_channel import channel,source_name,message_identity
 
 
 def telegram_token(settings: Settings) -> str:
@@ -68,6 +69,10 @@ class TelegramDeliveryUnknown(RuntimeError):
 
 
 async def send_message(settings: Settings, chat_id: int | str, text: str, reply_markup=None) -> list[int | None]:
+    if settings.notification_channel=='disabled':raise ValueError('Notifications disabled')
+    if settings.notification_channel=='discord':
+        from .discord_channel import send_message as discord_send
+        return await discord_send(settings,chat_id,text,reply_markup)
     # Telegram limits messages by UTF-16 units. Prefer paragraph boundaries and
     # return content-free receipts; never silently truncate a report or answer.
     remaining = text
@@ -105,6 +110,9 @@ async def send_message(settings: Settings, chat_id: int | str, text: str, reply_
 
 
 async def download_voice(settings: Settings, file_id: str) -> bytes:
+    if channel()=='discord':
+        from .discord_channel import download_voice as discord_voice
+        return await discord_voice(settings,file_id)
     file_info = await telegram_api(settings, "getFile", {"file_id": file_id})
     file_path = file_info.get("file_path")
     if not file_path:
@@ -243,7 +251,7 @@ def _seal_update(
 ) -> EncryptedEnvelope:
     existing = session.scalar(
         select(EncryptedEnvelope).where(
-            EncryptedEnvelope.source == "telegram",
+            EncryptedEnvelope.source == source_name('telegram'),
             EncryptedEnvelope.source_event_id == source_event_id,
         )
     )
@@ -266,7 +274,7 @@ def _seal_update(
     envelope = EncryptedEnvelope(
         **recipient,
         user_id=settings.user_id,
-        source="telegram",
+        source=source_name('telegram'),
         source_event_id=source_event_id,
         ciphertext=ciphertext,
         checksum=checksum,
@@ -340,7 +348,7 @@ def _create_obsidian_write_proposal(
     envelope = EncryptedEnvelope(
         **recipient,
         user_id=settings.user_id,
-        source="telegram_obsidian_write",
+        source=source_name('telegram_obsidian_write'),
         source_event_id=source_event_id,
         ciphertext=ciphertext,
         checksum=checksum,
@@ -384,7 +392,7 @@ async def _process_telegram_update(
     if settings.telegram_allowed_user_id is None or sender_id != settings.telegram_allowed_user_id:
         return {"ok": True, "ignored": True}
 
-    source_event_id = f"{settings.user_id}:update:{update_id}"
+    source_event_id = message_identity(settings,update_id)
     async def send_message(_settings, _chat, response):
         # All interactive responses use the encrypted delivery outbox, not inline HTTP.
         queue_private_reply(session,settings,source_event_id,response)
@@ -435,9 +443,9 @@ async def _process_telegram_update(
     session.commit()  # ciphertext is durable before any interpretation call
 
     text = message.get("text") or message.get("caption")
-    source_kind = "telegram_text"
+    source_kind = source_name('telegram_text')
     if not text and message.get("voice"):
-        source_kind = "telegram_voice_transcript"
+        source_kind = source_name('telegram_voice_transcript')
         from .voice_status import update as voice_update
         cached=session.scalar(select(Conversation).where(Conversation.user_id==settings.user_id,
             Conversation.source_event_id==source_event_id,Conversation.role=='transcript'))
@@ -484,7 +492,7 @@ async def _process_telegram_update(
         from .restricted_intake import quarantine
         result=quarantine(session,settings,source_event_id,
             json.dumps({'telegram_update':update,'voice_transcript':text}).encode(),
-            external_processing=source_kind=='telegram_voice_transcript')
+            external_processing=source_kind.endswith('_voice_transcript'))
         session.commit()
         return result
 
@@ -681,7 +689,7 @@ async def _process_telegram_update(
         source_id = str(pending_action.proposal.get("source_event_id", ""))
         write_envelope = session.scalar(
             select(EncryptedEnvelope).where(
-                EncryptedEnvelope.source == "telegram_obsidian_write",
+                EncryptedEnvelope.source == source_name('telegram_obsidian_write'),
                 EncryptedEnvelope.source_event_id == source_id,
             )
         )
@@ -710,7 +718,7 @@ async def _process_telegram_update(
         source_id = str(pending_action.proposal.get("source_event_id", ""))
         write_envelope = session.scalar(
             select(EncryptedEnvelope).where(
-                EncryptedEnvelope.source == "telegram_obsidian_write",
+                EncryptedEnvelope.source == source_name('telegram_obsidian_write'),
                 EncryptedEnvelope.source_event_id == source_id,
             )
         )
@@ -803,7 +811,7 @@ async def _process_telegram_update(
             from .restricted_intake import quarantine
             result = quarantine(session, settings, source_event_id,
                 json.dumps({'telegram_update': update, 'voice_transcript': text}).encode(),
-                external_processing=not result.degraded or source_kind=='telegram_voice_transcript')
+                external_processing=not result.degraded or source_kind.endswith('_voice_transcript'))
             session.commit()
             return result
         if interpretation.journal_entry and settings.telegram_semantic_journals_enabled:
@@ -898,7 +906,7 @@ async def _process_telegram_update(
         event, created = create_event(
             session,
             EventCreate(
-                source="telegram",
+                source=source_name('telegram'),
                 source_event_id=source_event_id,
                 event_type=interpretation.event_type,
                 occurred_at_utc=interpretation.occurred_at or occurred_at,
@@ -930,7 +938,7 @@ async def _process_telegram_update(
                         factor_key=label.factor_key,
                         intensity=label.intensity,
                         occurred_at=occurred_at,
-                        source="telegram",
+                        source=source_name('telegram'),
                         source_reference=f"{source_event_id}:context:{index}",
                         evidence_hash=hashlib.sha256(text.encode("utf-8")).hexdigest(),
                         confidence=label.confidence,
@@ -947,7 +955,7 @@ async def _process_telegram_update(
                     session,
                     settings,
                     document_id=source_event_id,
-                    source="telegram",
+                    source=source_name('telegram'),
                     source_event_id=source_event_id,
                     content=text,
                     revision=1,
@@ -983,7 +991,7 @@ async def _process_telegram_update(
         session.rollback()
         stored = session.scalar(
             select(EncryptedEnvelope).where(
-                EncryptedEnvelope.source == "telegram",
+                EncryptedEnvelope.source == source_name('telegram'),
                 EncryptedEnvelope.source_event_id == source_event_id,
             )
         )
@@ -1191,7 +1199,7 @@ async def process_telegram_update(session,settings,raw_body):
     update_id=update.get('update_id')
     if not isinstance(update_id,int):
         return {'ok':True,'ignored':True}
-    receipt_id=str(uuid.uuid5(uuid.NAMESPACE_URL,f'ahsan-telegram:{settings.user_id}:{update_id}'))
+    receipt_id=str(uuid.uuid5(uuid.NAMESPACE_URL,f'ahsan-{channel()}:{settings.user_id}:{update_id}'))
     receipt=session.get(JobRun,receipt_id)
     if receipt and receipt.detail.get('request_hash') != hashlib.sha256(raw_body).hexdigest():
         raise HTTPException(409,'Telegram update identity was reused with different content')
@@ -1200,7 +1208,7 @@ async def process_telegram_update(session,settings,raw_body):
         if receipt.status=='completed' or datetime.now(timezone.utc)-ensure_aware(receipt.started_at)<timedelta(minutes=5):
             return {'ok':True,'duplicate':True,'event_id':receipt.detail.get('event_id')}
     if receipt is None:
-        receipt=JobRun(run_id=receipt_id,job_name='telegram_request',status='processing',
+        receipt=JobRun(run_id=receipt_id,job_name=channel()+'_request',status='processing',
             detail={'owner':settings.user_id,'update_id':update_id,'request_hash':hashlib.sha256(raw_body).hexdigest()})
         session.add(receipt)
         try:
@@ -1214,13 +1222,13 @@ async def process_telegram_update(session,settings,raw_body):
         result=await _process_telegram_update(session,settings,raw_body)
         if not result.get('ignored') and not result.get('greeting') and result.get('privacy_class')!='local_only':
             from .dialogue import record_result
-            record_result(session,settings,f'{settings.user_id}:update:{update_id}',result,message=message)
+            record_result(session,settings,message_identity(settings,update_id),result,message=message)
         if message.get('voice') and not result.get('voice_unavailable') and not result.get('question_too_long'):
             from .voice_status import update as voice_update
-            voice_update(session,settings,message,f'{settings.user_id}:update:{update_id}','processed')
+            voice_update(session,settings,message_identity(settings,update_id),'processed')
         receipt.status='completed';receipt.finished_at=datetime.now(timezone.utc)
         receipt.detail={**receipt.detail,'event_id':result.get('event_id')}
-        record_connection(session,'telegram',status='connected',success=False,
+        record_connection(session,channel(),status='connected',success=False,
             details={'last_update_received_at':datetime.now(timezone.utc).isoformat()})
         session.commit()
         return result
@@ -1232,8 +1240,8 @@ async def process_telegram_update(session,settings,raw_body):
         voice=session.get(JobRun,voice_identity(settings,message.get('message_id'))) if message.get('voice') else None
         if isinstance(exc,OpenAIError) and voice and voice.status=='transcribed':
             category=getattr(exc,'failure_category','interpretation_timeout' if isinstance(exc,APITimeoutError) else 'interpretation_unavailable')
-            voice_update(session,settings,message,f'{settings.user_id}:update:{update_id}','transcribed_unprocessed',category)
-            queue_private_reply(session,settings,f'{settings.user_id}:update:{update_id}',
+            voice_update(session,settings,message_identity(settings,update_id),'transcribed_unprocessed',category)
+            queue_private_reply(session,settings,message_identity(settings,update_id),
                 'Your voice note was transcribed, but I could not finish interpreting it. The transcript is retained encrypted. '
                 'I am not claiming any further changes were saved. Reply to the voice note with “What did I say?” to read the transcript, '
                 'or send the specific request as text. This failed interpretation will not be retried automatically.')
@@ -1244,7 +1252,7 @@ async def process_telegram_update(session,settings,raw_body):
             return {'ok':True,'voice_interpretation_unavailable':True}
         if isinstance(exc,OpenAIError) and message.get('text'):
             category=getattr(exc,'failure_category','interpretation_timeout' if isinstance(exc,APITimeoutError) else 'interpretation_unavailable')
-            queue_private_reply(session,settings,f'{settings.user_id}:update:{update_id}:processing-failure',
+            queue_private_reply(session,settings,message_identity(settings,update_id)+':processing-failure',
                 'I received your message, but AI processing '+('timed out' if isinstance(exc,APITimeoutError) else 'was unavailable')+
                 ' before I could finish. The original request is retained encrypted. '
                 'This is not confirmation that all requested changes were saved; earlier completed steps may exist. '

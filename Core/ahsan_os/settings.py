@@ -51,6 +51,13 @@ class Settings(BaseSettings):
     worker_recovery_fingerprint: str = ''
 
     telegram_bot_token: str = ""
+    notification_channel: Literal['telegram','discord','disabled'] = 'telegram'
+    discord_bot_token: str = ''
+    discord_application_id: str = ''
+    discord_owner_id: str = ''
+    discord_dm_channel_id: str = ''
+    # Empty means DM-only. Set only for an explicitly approved locked channel.
+    discord_guild_id: str = ''
     telegram_bot_username: str = ""
     telegram_staging_bot_token: str = ""
     telegram_webhook_secret: str = ""

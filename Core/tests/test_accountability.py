@@ -159,6 +159,24 @@ def test_callback_owner_message_binding_and_duplicate(session,cfg):
         with pytest.raises(ValueError):a.callback(session,cfg,bad)
     assert len(a.private_rows(session,cfg,'notification_callback'))==1
 
+def test_discord_callback_requires_exact_physical_destination(session,cfg):
+    from unittest.mock import patch
+    cfg.notification_channel='discord';cfg.discord_dm_channel_id='234567890123456789'
+    a.schedule(session,cfg,at('06:00'));j=jobs(session)[0]
+    deliver(session,cfg,j,at('06:00'),identity=25)
+    slot=session.get(JobRun,j.payload['active_accountability_slots'][0])
+    update={'transport':'discord','update_id':30,'callback_query':{'id':'synthetic-discord-control',
+        'from':{'id':cfg.telegram_allowed_user_id},'data':'an:s:'+slot.detail['callback_token'],
+        'message':{'message_id':25,'chat':{'id':cfg.telegram_allowed_user_id,'type':'private'}}}}
+    with patch.object(a,'utc_now',return_value=at('06:10')):
+        with pytest.raises(ValueError,match='delivery binding'):a.callback(session,cfg,update)
+        j.payload={**j.payload,'delivery_channel':'discord','discord_dm_channel_id':cfg.discord_dm_channel_id}
+        session.flush()
+        result=a.callback(session,cfg,update);session.commit()
+        assert result['state']=='snoozed' and a.callback(session,cfg,update)==result
+    assert len(a.private_rows(session,cfg,'notification_callback'))==1
+
+
 def test_policy_revision_and_bulk_atomicity(session,cfg):
     one={'operation':'checkin_submit','parameters':{'kind':'morning','on':str(DAY),'response':'Synthetic answer.'}}
     p=g.prepare(session,cfg,{'request_id':'synthetic-atomic-checkins','items':[one,{**one,'parameters':{**one['parameters'],'response':'Synthetic competing update.'}}]});session.commit()

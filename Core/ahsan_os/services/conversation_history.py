@@ -119,7 +119,8 @@ def store_private_turn(session, settings, source_event_id, role, content, event_
             return None  # Never fall back to a cloud-readable key.
     else:
         ciphertext=encrypt_history(content.encode(),settings)
-    session.add(Conversation(user_id=settings.user_id, event_id=event_id, source='telegram',
+    from .message_channel import source_name
+    session.add(Conversation(user_id=settings.user_id, event_id=event_id, source=source_name('telegram'),
         source_event_id=source_event_id, role=role, content='', privacy_class='local_only' if local_only else 'sensitive',
         ciphertext=ciphertext,
         **({'created_at':occurred_at} if occurred_at is not None else {})))

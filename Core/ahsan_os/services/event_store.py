@@ -22,12 +22,16 @@ def canonical_hash(value: Any) -> str:
 
 
 def find_event(session: Session, source: str, source_event_id: str, user_id: str) -> Event | None:
+    from .message_channel import source_name
+    source=source_name(source)
     return session.scalar(
         select(Event).where(Event.user_id==user_id,Event.source == source, Event.source_event_id == source_event_id)
     )
 
 
 def create_event(session: Session, data: EventCreate, settings: Settings) -> tuple[Event, bool]:
+    from .message_channel import source_name
+    if source_name(data.source)!=data.source:data=data.model_copy(update={'source':source_name(data.source)})
     from .owner_lock import lock_owner
     profile=lock_owner(session, settings.user_id)
     existing = find_event(session, data.source, data.source_event_id,settings.user_id)
@@ -83,6 +87,9 @@ def queue_projection(
     dedupe_key: str,
     user_id: str | None = None,
 ) -> ProjectionOutbox:
+    if target=='telegram':
+        from ..settings import get_settings
+        payload={**payload,'notification_channel':payload.get('notification_channel',get_settings().notification_channel)}
     existing = session.scalar(select(ProjectionOutbox).where(ProjectionOutbox.dedupe_key == dedupe_key))
     if existing:
         return existing

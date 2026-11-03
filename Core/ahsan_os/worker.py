@@ -5,7 +5,7 @@ import logging
 import time
 from datetime import datetime, timedelta
 
-from sqlalchemy import select, or_, cast, String
+from sqlalchemy import select, or_, cast, String, BigInteger
 
 from .connectors.google import append_event_to_sheet, reconcile_calendar, reconcile_sheet_corrections, upsert_calendar_event, CalendarConflict
 from .database import SessionLocal, create_schema
@@ -75,7 +75,7 @@ def requeue_stale_jobs(session, *, stale_after: timedelta = timedelta(minutes=10
     return len(jobs)
 
 
-def process_one_job() -> bool:
+def process_one_job(*, only_job_id: str | None = None) -> bool:
     settings = get_settings()
     if settings.worker_execution_mode == 'observe':
         return False
@@ -103,7 +103,7 @@ def process_one_job() -> bool:
             expired_recovery_ids = [identity for identity in recovery_ids
                 if classify(session.get(ProjectionOutbox,identity)) == 'expired']
         incoming_busy=bool(session.scalar(select(ProjectionOutbox.job_id).where(
-            ProjectionOutbox.user_id==settings.user_id,ProjectionOutbox.target=='telegram_inbound',
+            ProjectionOutbox.user_id==settings.user_id,ProjectionOutbox.target.in_(['telegram_inbound','discord_inbound']),
             ProjectionOutbox.created_at >= settings.worker_jobs_not_before if settings.worker_jobs_not_before is not None else True,
             ProjectionOutbox.status=='processing').limit(1)))
         from sqlalchemy.orm import aliased
@@ -113,8 +113,8 @@ def process_one_job() -> bool:
             CoachAction.action_type=='date_projection_release',CoachAction.status.in_(['confirmed','completed']))
         earliest_inbound=select(inbound.job_id).where(inbound.user_id==settings.user_id,
             inbound.created_at >= settings.worker_jobs_not_before if settings.worker_jobs_not_before is not None else True,
-            inbound.target=='telegram_inbound',inbound.status=='pending',inbound.available_at<=utc_now())\
-            .order_by(inbound.payload['update_id'].as_integer(),inbound.created_at,inbound.job_id).limit(1).scalar_subquery()
+            inbound.target==('discord_inbound' if settings.notification_channel=='discord' else 'telegram_inbound'),inbound.status=='pending',inbound.available_at<=utc_now())\
+            .order_by(cast(inbound.payload['update_id'].as_string(),BigInteger),inbound.created_at,inbound.job_id).limit(1).scalar_subquery()
         job = session.scalar(
             select(ProjectionOutbox)
             .where(
@@ -124,14 +124,17 @@ def process_one_job() -> bool:
                     (settings.telegram_allowed_user_id is not None) &
                     (cast(ProjectionOutbox.payload['chat_id'].as_string(),String)==str(settings.telegram_allowed_user_id))),
                 ProjectionOutbox.status == "pending",
+                ProjectionOutbox.job_id == only_job_id if only_job_id is not None else True,
                 ProjectionOutbox.created_at >= settings.worker_jobs_not_before if settings.worker_jobs_not_before is not None else True,
                 or_(ProjectionOutbox.available_at <= utc_now(),
                     ProjectionOutbox.job_id.in_(expired_recovery_ids)),
                 or_(ProjectionOutbox.event_id.is_(None),ProjectionOutbox.event_id.not_in(DATE_REPAIR_HOLDS),
                     ProjectionOutbox.payload['date_projection_release'].as_string().in_(approved_date_releases)),
                 ProjectionOutbox.job_id.in_(recovery_ids) if recovery_ids is not None else True,
-                ProjectionOutbox.target!='telegram_inbound' if incoming_busy else True,
-                or_(ProjectionOutbox.target!='telegram_inbound',ProjectionOutbox.job_id==earliest_inbound),
+                ProjectionOutbox.target.not_in(['telegram_inbound','discord_inbound']) if incoming_busy else True,
+                or_(ProjectionOutbox.target.not_in(['telegram_inbound','discord_inbound']),ProjectionOutbox.job_id==earliest_inbound),
+                ProjectionOutbox.target!='telegram_inbound' if settings.notification_channel!='telegram' else True,
+                ProjectionOutbox.target!='discord_inbound' if settings.notification_channel!='discord' else True,
                 or_(ProjectionOutbox.target.not_in(['obsidian','vault_index']),
                     ProjectionOutbox.target == 'obsidian' if settings.cloud_vault_materialization_enabled else False,
                     ProjectionOutbox.target == 'vault_index' if settings.cloud_vault_enabled else False),
@@ -175,11 +178,17 @@ def process_one_job() -> bool:
                 from .services.scheduler_state import delivery_decision
                 delivery_decision(session,job,'suppressed','permission_revoked')
                 session.commit();return True
-            if job.target == 'telegram_inbound':
+            if job.target == 'discord_inbound':
+                from .services.discord_intake import process_incoming as process_discord
+                asyncio.run(process_discord(session,settings,job))
+            elif job.target == 'telegram_inbound':
                 from .services.telegram_intake import process_incoming
                 asyncio.run(process_incoming(session,settings,job))
             elif job.target == "telegram":
                 from .services.telegram_delivery import reply_text
+                if job.payload.get('notification_channel','telegram')!=settings.notification_channel or settings.notification_channel=='disabled':
+                    job.status='blocked';job.last_error='notification_channel_changed';job.locked_at=None
+                    session.commit();return True
                 if job.user_id and job.user_id != settings.user_id:
                     raise ValueError('Delivery owner mismatch')
                 from .services.accountability import active as accountability_active,cutover,reserve_envelope,ZONE
@@ -187,6 +196,9 @@ def process_one_job() -> bool:
                     job.status='cancelled';job.last_error='legacy_report_notice_superseded';job.locked_at=None
                     session.commit();return True
                 if job.job_type=='notification_callback_ack':
+                    if settings.notification_channel=='discord':
+                        job.payload={**job.payload,'message_ids':asyncio.run(send_message(settings,job.payload['chat_id'],reply_text(job,settings)))}
+                        job.status='completed';job.completed_at=utc_now();session.commit();return True
                     from .services.telegram import telegram_api
                     asyncio.run(telegram_api(settings,'answerCallbackQuery',{'callback_query_id':job.payload['callback_query_id'],'text':reply_text(job,settings)}))
                     job.status='completed';job.completed_at=utc_now();session.commit();return True
@@ -263,14 +275,19 @@ def process_one_job() -> bool:
                     if not reserve_envelope(session,settings,job,utc_now()):
                         job.status='cancelled';job.last_error='daily_limit';job.locked_at=None;session.commit();return True
                     session.commit()
-                receipts=asyncio.run(send_message(settings,job.payload['chat_id'],reply_text(job,settings),job.payload['reply_markup'])) if job.payload.get('accountability_slots') else asyncio.run(send_message(settings, job.payload["chat_id"], reply_text(job,settings)))
-                job.payload={**job.payload,'message_ids':receipts or []}
+                if settings.notification_channel=='discord' and job.payload.get('routine_notification'):
+                    from .services.discord_channel import send_message as discord_send
+                    receipts=asyncio.run(discord_send(settings,job.payload['chat_id'],reply_text(job,settings),job.payload.get('reply_markup'),routine=True))
+                else:
+                    receipts=asyncio.run(send_message(settings,job.payload['chat_id'],reply_text(job,settings),job.payload['reply_markup'])) if job.payload.get('accountability_slots') else asyncio.run(send_message(settings, job.payload["chat_id"], reply_text(job,settings)))
+                job.payload={**job.payload,'message_ids':receipts or [],'delivery_channel':settings.notification_channel,
+                             **({'discord_dm_channel_id':settings.discord_dm_channel_id} if settings.notification_channel=='discord' else {})}
                 if job.payload.get('accountability_slots'):delivered(session,settings,job,'sent')
                 if job.payload.get('recall_audit_id'):
                     from .models import TelegramRecallAudit
                     audit=session.get(TelegramRecallAudit,job.payload['recall_audit_id'])
                     if audit and audit.user_id==settings.user_id:audit.status='completed'
-                record_connection(session,'telegram',status='connected',success=True)
+                record_connection(session,settings.notification_channel,status='connected',success=True)
                 from .models import JobRun,EncryptedEnvelope
                 if job.payload.get('checkin_run_id'):
                     run=session.get(JobRun,job.payload['checkin_run_id'])
@@ -407,7 +424,7 @@ def process_one_job() -> bool:
                     delivered(session,settings,failed,'delivery_unknown' if unknown else 'failed' if failed.status=='blocked' else 'delivery_attempted')
                 if vault_issue:failed.last_error=exc.code
                 failure_category=failed.last_error
-                if failed.target=='telegram_inbound':
+                if failed.target in {'telegram_inbound','discord_inbound'}:
                     from .models import JobRun
                     run=session.get(JobRun,failed.payload.get('request_id'))
                     if run:
@@ -421,6 +438,9 @@ def process_one_job() -> bool:
                     if commitment:
                         commitment.status='conflict';commitment.revision+=1;commitment.updated_at=utc_now()
                 integration = {"sheets": "google_sheets", "calendar": "google_calendar", "telegram": "telegram"}.get(failed.target)
+                if failed.target=='telegram':integration=settings.notification_channel
+                from .services.discord_channel import DiscordRateLimited
+                if isinstance(exc,DiscordRateLimited):failed.available_at=max(failed.available_at,utc_now()+timedelta(seconds=exc.retry_after))
                 if integration:
                     record_connection(
                         session,

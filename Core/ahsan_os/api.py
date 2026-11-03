@@ -164,7 +164,7 @@ def capabilities(authorization: str | None = Header(default=None),
         return pulshealth_server_capabilities(authorization, x_user_id, settings)
     _require(settings.core_service_secret, authorization)
     from .services.conversation_contract import BUILD,runtime_status
-    return {"build": BUILD, "contract_version": 4,
+    return {"build": BUILD, "contract_version": 4,'notification_channel':settings.notification_channel,
             'conversation_contract':runtime_status(settings),
             "features": ["events", "evidence", "corrections", "export", "pulse", "reports", "google_authorize", "typed_actions", "archive", "restore", "bounded_assistant",
                 'routine_preferences','health_capabilities','latest_sleep','source_aware_sleep','state_of_mind','xp_repair_preview','narrative_reports','encrypted_telegram_replies','xp_categories','provider_error_categories','controlled_cloud_writer_handoff','simple_commitment_completion','queued_telegram_intake','workspace_allowlist','contextual_conversation',
@@ -411,6 +411,8 @@ async def telegram_webhook(
 ):
     if not secrets_match(secret, settings.telegram_webhook_secret):
         raise HTTPException(status_code=404, detail="Not found")
+    if settings.notification_channel!='telegram':
+        raise HTTPException(status_code=410,detail='Telegram intake is retired')
     body = await raw_json_body(request)
     if settings.telegram_queued_intake_enabled:
         from .services.telegram_intake import enqueue_update

@@ -5,10 +5,11 @@ from sqlalchemy import select
 from ..models import Conversation,EncryptedEnvelope,JobRun
 from ..privacy import deterministic_privacy
 from .conversation_history import store_private_turn,decrypt_history
+from .message_channel import channel,source_name,message_identity
 
 
 def reference_id(settings,message_id):
-    return str(uuid.uuid5(uuid.NAMESPACE_URL,f'telegram-message:{settings.user_id}:{message_id}'))
+    return str(uuid.uuid5(uuid.NAMESPACE_URL,f'{channel()}-message:{settings.user_id}:{message_id}'))
 
 
 def remember(session,settings,message,source_id,text,occurred):
@@ -23,13 +24,13 @@ def remember(session,settings,message,source_id,text,occurred):
     if (quoted.get('from') or {}).get('id')==settings.telegram_allowed_user_id:
         detail['reply_to_owner_message_id']=quoted.get('message_id')
     if row:row.detail=detail
-    else:session.add(JobRun(run_id=key,job_name='telegram_message_reference',status='retained',detail=detail))
+    else:session.add(JobRun(run_id=key,job_name=source_name('telegram_message_reference'),status='retained',detail=detail))
     session.flush()
 
 
 def request_message(session,settings,source_id):
     """Reconstruct a reference from authenticated ingress metadata, not model text."""
-    row=session.scalar(select(JobRun).where(JobRun.job_name=='telegram_message_reference',
+    row=session.scalar(select(JobRun).where(JobRun.job_name==source_name('telegram_message_reference'),
         JobRun.detail['owner'].as_string()==settings.user_id,
         JobRun.detail['source_id'].as_string()==source_id).limit(1))
     if not row:return None
@@ -64,13 +65,13 @@ def resolve(session,settings,quoted):
     # Compatibility for messages retained before references were introduced.
     # Never use caller-supplied quote text as the authoritative original.
     envelopes=session.scalars(select(EncryptedEnvelope).where(EncryptedEnvelope.user_id==settings.user_id,
-        EncryptedEnvelope.source=='telegram_inbound').order_by(EncryptedEnvelope.received_at.desc()).limit(200))
+        EncryptedEnvelope.source==source_name('telegram_inbound')).order_by(EncryptedEnvelope.received_at.desc()).limit(200))
     for envelope in envelopes:
         try:raw=json.loads(decrypt_history(envelope.ciphertext,settings))
         except (ValueError,UnicodeError):continue
         message=raw.get('message') or raw.get('edited_message') or {}
         if message.get('message_id')!=mid or (message.get('from') or {}).get('id')!=settings.telegram_allowed_user_id:continue
-        source=f'{settings.user_id}:update:{raw["update_id"]}'
+        source=message_identity(settings,raw['update_id'])
         value=message.get('text') or message.get('caption') or _text(session,settings,source)
         if not value or deterministic_privacy(value).value=='local_only':return None
         return {'owner':settings.user_id,'message_id':mid,'source_id':source,'text':value,
