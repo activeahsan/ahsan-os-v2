@@ -53,8 +53,8 @@ def test_comparison_comes_from_frozen_compatible_rows_and_zero_is_not_infinite()
     result=coaching_for_revision(sample(comparison=comparison))
     assert '10 versus 0' in result['text'] and '+10' in result['text']
     assert '%' not in result['text']
-    assert 'What changed' in [s['heading'] for s in result['sections']]
-    assert 'What changed' not in coaching_for_revision(sample(comparison={**comparison,'status':'unavailable'}))['text']
+    assert 'Patterns and possible explanations' in [s['heading'] for s in result['sections']]
+    assert '10 versus 0' not in coaching_for_revision(sample(comparison={**comparison,'status':'unavailable'}))['text']
 
 
 def test_serialization_adds_compact_view_without_changing_saved_narrative():

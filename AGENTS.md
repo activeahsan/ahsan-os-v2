@@ -35,3 +35,10 @@ Run focused tests against isolated databases and provider-denied fixtures.
 Never use personal production rows as test fixtures or send test reminders without
 specific approval. Report local tests, public reachability and phone acceptance
 as separate facts.
+
+Coaching build: coaching-loop-v1-20261104. Read Core/ahsan_os/services/coaching_loop.py
+for quest/evidence invariants. No automatic quest acceptance,
+extra quest XP, causal percentages or diagnoses. Preserve report snapshots and
+ordinary-device write protection; journal edits need exact review/confirmation.
+The clean Obsidian workspace is F:\Ahsan OS\Notes, never the Private root.
+Pairing/initial device download is still unverified until a fresh device receipt.

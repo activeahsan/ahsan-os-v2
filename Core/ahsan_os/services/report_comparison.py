@@ -14,6 +14,8 @@ def freeze_comparison(session,report,current):
         ReportPeriod.published_at.is_not(None)))
     if not prior or prior.cutoff_hour!=report.cutoff_hour or prior.operational_timezone!=report.operational_timezone or (prior.policy_meta or {}).get('partial'):
         return {'status':'unavailable','reason':'no_adjacent_compatible_published_period','rows':[]}
+    if report.period_end-report.period_start != prior.period_end-prior.period_start:
+        return {'status':'unavailable','reason':'unequal_period_lengths','rows':[]}
     revision=session.scalar(select(ReportRevision).where(ReportRevision.report_id==prior.report_id).order_by(ReportRevision.revision_number.desc()).limit(1))
     if not revision:return {'status':'unavailable','reason':'previous_revision_missing','rows':[]}
     rows=[]

@@ -117,9 +117,24 @@ def document_for(session: Session, vault_id: str, document_id: str) -> VaultDocu
 def read_document(session: Session, vault_id: str, document_id: str, settings: Settings, revision: int | None = None):
     doc = document_for(session, vault_id, document_id)
     row = current_revision(session, doc, revision)
+    payload = decrypt_revision(row, settings)
     return {'document_id': doc.document_id, 'revision': row.revision, 'checksum': row.checksum,
         'archived': row.archived, 'source': row.source, 'server_received_at': row.server_received_at.isoformat(),
-        **decrypt_revision(row, settings)}
+        **payload, 'edit_policy': document_edit_policy(payload, row.source)}
+
+
+def document_edit_policy(payload, source):
+    path = payload['path']
+    if path.startswith('07 Insights/Journals/'):
+        return 'journal_confirmation'
+    if (source == 'cloud_generated' or path.startswith(('05 Evidence/', '90 System/', '06 Reviews/Published/'))
+            or re_finance_path(path)):
+        return 'read_only'
+    return 'editable'
+
+
+def re_finance_path(path):
+    return any(part.casefold() in {'finance', 'finances', 'financial ledger'} for part in path.split('/'))
 
 
 def _quota(vault: CloudVault, additional: int, settings: Settings):
@@ -170,6 +185,9 @@ def mutate(session: Session, vault_id: str, device_id: str, request: Mutation, s
         if not hmac.compare_digest(previous.fingerprint, fingerprint):
             raise VaultError('operation_id_reused')
         return previous.result
+    if source == 'device' and request.path and (request.path.startswith(
+            ('05 Evidence/', '90 System/', '06 Reviews/Published/', '07 Insights/Journals/')) or re_finance_path(request.path)):
+        raise VaultError('generated_or_structured_document_read_only', 403)
     conflict = None
     if request.kind == 'create':
         if request.document_id or request.base_revision != 0 or request.path is None or request.content is None:
@@ -186,6 +204,15 @@ def mutate(session: Session, vault_id: str, device_id: str, request: Mutation, s
     else:
         doc = document_for(session, vault_id, request.document_id or '')
         payload = decrypt_revision(current_revision(session, doc), settings)
+        if source == 'device':
+            rule = document_edit_policy(payload, current_revision(session, doc).source)
+            if rule == 'read_only':
+                raise VaultError('generated_or_structured_document_read_only', 403)
+            if rule == 'journal_confirmation':
+                if request.kind not in {'update','resolve'} or not request.confirmed or (request.kind=='update' and request.content is None):
+                    raise VaultError('journal_edit_confirmation_required', 409)
+                from .journals import _safe
+                if request.content is not None:_safe(request.content)
         if request.base_revision > doc.revision:
             raise VaultError('invalid_base_revision', 422)
         if request.base_revision != doc.revision:
@@ -232,6 +259,9 @@ def mutate(session: Session, vault_id: str, device_id: str, request: Mutation, s
                 doc.archived = effect == 'archive'
             conflict = None
     if conflict is None:
+        if source=='device' and payload['path'].startswith('07 Insights/Journals/'):
+            from .journals import _safe
+            _safe(payload['content'])
         revision_source=source
         if source=='device' and (request.kind in ('rename','archive','restore') or
             (request.kind=='resolve' and request.resolution!='merged')):

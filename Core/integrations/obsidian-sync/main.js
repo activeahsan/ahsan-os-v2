@@ -1,6 +1,11 @@
 /* Mobile-compatible Obsidian connector: no Node filesystem or browser credentials. */
 const { Plugin, PluginSettingTab, Setting, Notice, Modal, requestUrl, TFile } = require('obsidian');
-const SERVER = 'https://api-production-c68a.up.railway.app';
+const DEFAULT_SERVER = 'https://desktop-839el8q.tailbb46be.ts.net';
+const serverAddress = value => {
+  const u = new URL(value);
+  if (u.protocol !== 'https:' || u.username || u.password || u.search || u.hash || !['','/'].includes(u.pathname)) throw new Error('https_origin_required');
+  return u.origin;
+};
 const TOKEN_ID = 'ahsan-os-sync-device-token';
 const STATE_KEY_ID = 'ahsan-os-sync-local-state-key';
 const encoder = new TextEncoder();
@@ -47,12 +52,49 @@ class ConflictModal extends Modal {
   }
 }
 
+class JournalEditModal extends Modal {
+  constructor(plugin, path, edit) { super(plugin.app); this.plugin = plugin; this.path = path; this.edit = edit; }
+  async onOpen() {
+    const remote = await this.plugin.api('/documents/' + this.edit.documentId);
+    this.contentEl.createEl('h2', { text: 'Confirm journal revision' });
+    for (const [name,text] of [['Saved original',remote.content],['Exact proposed replacement',this.edit.content]]) {
+      this.contentEl.createEl('h3',{text:name}); this.contentEl.createEl('pre',{text}).addClass('ahsan-conflict-text');
+    }
+    let reviewed = false;
+    new Setting(this.contentEl).setName('I reviewed and approve this exact replacement; previous revisions remain available')
+      .addToggle(t => t.onChange(v => { reviewed = v; }));
+    new Setting(this.contentEl).addButton(b => b.setButtonText('Confirm exact revision').onClick(async () => {
+      if (!reviewed || remote.revision !== this.edit.revision) { new Notice('Review required, or the online revision changed. Refresh before approving.'); return; }
+      const file = this.app.vault.getAbstractFileByPath(this.path);
+      if (!(file instanceof TFile) || await hash(await this.app.vault.read(file)) !== this.edit.localHash) { new Notice('Local text changed. Review the latest edit again.'); return; }
+      this.plugin.state.pending.push({path:this.path,localHash:this.edit.localHash,body:{operation_id:id(),kind:'update',
+        document_id:this.edit.documentId,base_revision:this.edit.revision,content:this.edit.content,confirmed:true}});
+      delete this.plugin.state.journalEdits[this.path]; await this.plugin.persist(); this.close(); await this.plugin.sync();
+    }));
+  }
+}
+
 class SyncSettings extends PluginSettingTab {
   constructor(plugin) { super(plugin.app, plugin); this.plugin = plugin; }
   display() {
     const el = this.containerEl; el.empty(); el.createEl('h2', { text: 'Ahsan OS Sync' });
-    el.createEl('p', { text: 'Ask your Telegram bot: /pair obsidian. Codes expire after 10 minutes. Sync runs only while Obsidian is open. Do not enable another sync service on this vault.' });
+    el.createEl('p', { text: 'Get a one-use pairing code from your authenticated Ahsan OS setup. Codes expire after 10 minutes. Sync runs only while Obsidian is open. Do not enable another sync service on this vault.' });
     if (!this.plugin.ready) { el.createEl('p', { text: 'Update Obsidian to 1.11.4 or newer with SecretStorage support. No insecure credential fallback is available.' }); return; }
+    let server = this.plugin.server;
+    new Setting(el).setName('Core HTTPS address').addText(t => t.setValue(server).onChange(v => { server = v; }))
+      .addButton(b => b.setButtonText('Save address').onClick(async () => {
+        try {
+          const next = serverAddress(server);
+          if (next !== this.plugin.server && this.plugin.app.secretStorage.getSecret(TOKEN_ID)) {
+            new Notice('Disconnect locally before changing the server. Pair again on the new server; existing credentials are never forwarded.'); return;
+          }
+          this.plugin.server = next; await this.plugin.persist(); new Notice('HTTPS address saved.');
+        } catch { new Notice('Enter only an HTTPS origin, with no password, path or query.'); }
+      }));
+    for (const [path, edit] of Object.entries(this.plugin.state.journalEdits ?? {})) {
+      new Setting(el).setName('Journal change: ' + path).setDesc('Review the complete saved and edited versions before confirming.')
+        .addButton(b => b.setButtonText('Review exact edit').onClick(() => new JournalEditModal(this.plugin, path, edit).open()));
+    }
     let code = '', label = 'Obsidian device';
     new Setting(el).setName('Device name').addText(t => t.setValue(label).onChange(v => { label = v; }));
     new Setting(el).setName('One-use pairing code').addText(t => { t.inputEl.type = 'password'; t.onChange(v => { code = v.trim(); }); });
@@ -90,6 +132,7 @@ module.exports = class AhsanSync extends Plugin {
     if (!this.ready) { new Notice('Ahsan OS Sync needs Obsidian 1.11.4+ with SecretStorage.'); return; }
     let secret = this.app.secretStorage.getSecret(STATE_KEY_ID);
     const stored = await this.loadData();
+    this.server = serverAddress(stored?.serverUrl || DEFAULT_SERVER);
     if (!secret && stored?.encryptedState) { this.ready = false; new Notice('Local sync-state key missing. Notes are preserved; reconnect only after recovering the key.'); return; }
     if (!secret) { secret = b64(crypto.getRandomValues(new Uint8Array(32))); this.app.secretStorage.setSecret(STATE_KEY_ID, secret); }
     this.stateKey = await crypto.subtle.importKey('raw', unb64(secret), 'AES-GCM', false, ['encrypt', 'decrypt']);
@@ -106,6 +149,10 @@ module.exports = class AhsanSync extends Plugin {
         const originalPath = this.state.files[oldPath] ? oldPath : Object.keys(this.state.files).find(p => this.state.files[p].localRename === oldPath);
         const entry = originalPath ? this.state.files[originalPath] : null;
         if (entry && !entry.archived) {
+          if (['read_only','journal_confirmation'].includes(entry.editPolicy)) {
+            entry.localRename = file.path; await this.persist();
+            this.setStatus('Protected document renamed locally — preserved, not uploaded'); return;
+          }
           if (this.state.pending.some(p => p.path === originalPath || p.body.document_id === entry.documentId)) {
             // A rename during an in-flight edit is reconciled only after its receipt.
             entry.localRename = file.path; await this.persist();
@@ -128,7 +175,7 @@ module.exports = class AhsanSync extends Plugin {
     const save = async () => {
       const iv = crypto.getRandomValues(new Uint8Array(12));
       const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, this.stateKey, encoder.encode(snapshot));
-      await this.saveData({ version: 1, iv: b64(iv), encryptedState: b64(new Uint8Array(encrypted)) });
+      await this.saveData({ version: 1, serverUrl: this.server, iv: b64(iv), encryptedState: b64(new Uint8Array(encrypted)) });
     };
     this.persistTail = this.persistTail.then(save, save);
     return this.persistTail;
@@ -136,7 +183,7 @@ module.exports = class AhsanSync extends Plugin {
   async api(path, body, authenticated = true) {
     const token = authenticated ? this.app.secretStorage.getSecret(TOKEN_ID) : null;
     if (authenticated && !token) throw new Error('not_paired');
-    const response = await requestUrl({ url: SERVER + '/v1/vault' + path, method: body ? 'POST' : 'GET',
+    const response = await requestUrl({ url: this.server + '/v1/vault' + path, method: body ? 'POST' : 'GET',
       headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
       ...(body ? { body: JSON.stringify(body) } : {}), throw: false });
     if (response.status === 409 && response.json?.status === 'conflict') return response.json;
@@ -156,13 +203,19 @@ module.exports = class AhsanSync extends Plugin {
       if (this.state.pending.some(p => p.path === file.path) || this.state.conflicts[file.path] || entry?.localRename || Object.values(this.state.files).some(e => e.localRename === file.path)) continue;
       const content = await this.app.vault.read(file), localHash = await hash(content);
       if (entry && entry.localHash === localHash && !entry.archived) continue;
+      if (entry?.editPolicy === 'read_only') { this.setStatus('Protected document edited locally — preserved, not uploaded. Use a separate reflection note.'); continue; }
+      if (entry?.editPolicy === 'journal_confirmation') {
+        this.state.journalEdits ??= {};
+        this.state.journalEdits[file.path] = { content, localHash, documentId: entry.documentId, revision: entry.revision };
+        this.setStatus('Journal edit needs review in Ahsan OS Sync settings'); continue;
+      }
       if (encoder.encode(content).length > 1048576) { this.setStatus('Note too large — saved locally'); continue; }
       this.state.pending.push({ path: file.path, localHash: entry?.archived ? entry.localHash : localHash, body: { operation_id: id(), kind: entry?.archived ? 'restore' : entry ? 'update' : 'create',
         ...(entry ? { document_id: entry.documentId, base_revision: entry.revision } : { path: file.path }), ...(entry?.archived ? {} : { content }) } });
     }
     for (const [path, entry] of Object.entries(this.state.files)) {
       if (!entry.archived && !entry.localRename && !this.app.vault.getAbstractFileByPath(path) && !this.state.pending.some(p => p.path === path) && !this.state.conflicts[path])
-        this.state.pending.push({ path, body: { operation_id: id(), kind: 'archive', document_id: entry.documentId, base_revision: entry.revision } });
+        if (!['read_only','journal_confirmation'].includes(entry.editPolicy)) this.state.pending.push({ path, body: { operation_id: id(), kind: 'archive', document_id: entry.documentId, base_revision: entry.revision } });
     }
     await this.persist();
   }
@@ -190,7 +243,7 @@ module.exports = class AhsanSync extends Plugin {
       this.state.pending.shift(); await this.persist();
     }
     for (const [oldPath, entry] of Object.entries(this.state.files)) {
-      if (entry.localRename) {
+      if (entry.localRename && !['read_only','journal_confirmation'].includes(entry.editPolicy)) {
         const path = entry.localRename; delete entry.localRename;
         this.state.files[path] = entry; delete this.state.files[oldPath];
         this.state.pending.push({ path, oldPath, body: { operation_id: id(), kind: 'rename', document_id: entry.documentId, base_revision: entry.revision, path } });
@@ -238,7 +291,7 @@ module.exports = class AhsanSync extends Plugin {
         }
         const target = entry ?? { documentId: remote.document_id, revision: 0 };
         if (await this.writeLocal(remote, target)) {
-          Object.assign(target, { documentId: remote.document_id, revision: remote.revision, checksum: remote.checksum, archived: remote.archived });
+          Object.assign(target, { documentId: remote.document_id, revision: remote.revision, checksum: remote.checksum, archived: remote.archived, editPolicy: remote.edit_policy ?? 'editable' });
           this.state.files[remote.path] = target;
         } else if (!entry) {
           // Existing unknown local text is NOT consent to overwrite either copy.
@@ -261,7 +314,7 @@ module.exports = class AhsanSync extends Plugin {
       await this.collect(); await this.upload();
       await this.api('/status', { cursor: this.state.cursor });
       const processing = await this.api('/status');
-      this.setStatus(Object.keys(this.state.conflicts).length ? 'Conflict — review versions' : this.state.pending.length ? 'Saved locally — upload pending' : processing.pending_index_jobs ? 'Synced — recall indexing pending' : 'Synced');
+      this.setStatus(Object.keys(this.state.conflicts).length ? 'Conflict — review versions' : Object.keys(this.state.journalEdits ?? {}).length ? 'Journal edits await exact review in Sync settings' : this.state.pending.length ? 'Saved locally — upload pending' : processing.pending_index_jobs ? 'Synced — recall indexing pending' : 'Synced');
     } catch (error) { this.setStatus(['vault_storage_limit_uploads_paused','note_size_limit'].includes(error.message) ? 'Upload limit reached — local edits preserved' : 'Connection unavailable — local edits preserved'); }
     finally { this.busy = false; }
   }

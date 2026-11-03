@@ -318,7 +318,9 @@ def context(db,s,kind,on,now=None):
     result['open_commitments']=[{'id':r.commitment_id,'revision':r.revision,'title':r.title,'pillar':r.pillar,'scheduled_start':r.scheduled_start_utc.isoformat() if r.scheduled_start_utc else None} for r in rows if not r.scheduled_start_utc or ensure_aware(r.scheduled_start_utc).astimezone(ZONE).date()==on][:12]
     result['health']=recent_health(db,s,on,now or utc_now())
     result['health_coverage']='Latest per metric/source, measured within 24 hours; no combined competing sources. Time in Bed is not measured sleep. Missing observations are unknown.'
-    result['guidance']='Owner chooses priorities/focus; app usage is not proven study. Short or rest-day answers are valid. Save a dated check-in receipt; journals and optional ratings remain separate.'
+    from .coaching_loop import quests
+    result['accepted_quests']=quests(db,s,{'on':str(on)})['quests']
+    result['guidance']='Owner chooses priorities/focus; app usage is not proven study. Short or rest-day answers are valid. Save a dated check-in receipt; journals and optional ratings remain separate. Review accepted quests if useful; suggestions never become active automatically.'
     return result
 def prompt(db,s,r,now=None):
     k=r.detail['kind'];on=r.detail['on'];ref=r.run_id

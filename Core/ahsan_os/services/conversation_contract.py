@@ -5,7 +5,7 @@ from functools import wraps
 import re
 
 CONTRACT_VERSION = 3
-BUILD = 'journal-persistence-v4-20261023'
+BUILD = 'coaching-loop-v1-20261104'
 
 
 def runtime_status(settings):

@@ -27,7 +27,7 @@ def verify(manifest_path):
             result[label]={'health':health.json()['status'],'unauthenticated_denied':True,
                            'build':caps.json()['build']}
             reads={}
-            for name,args in [('notification_status',{}),('finance_questions',{}),
+            for name,args in [('quests',{}),('coaching_context',{'date_from':'2026-11-01','date_to':'2026-11-04','limit':1}),('notification_status',{}),('finance_questions',{}),
                               ('checkin_context',{'kind':'morning','on':'2026-11-03'}),
                               ('finance',{'month':'2026-11','currency':'PKR'}),
                               ('journal_list',{})]:

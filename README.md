@@ -25,6 +25,12 @@ reports Discord enabled and future slots scheduled. Scheduled phone push and
 voice-note acceptance remain real-use checks. No historical queues were replayed.
 See docs/OPERATIONS.md before running anything.
 
+The coaching-loop release adds contextual evidence reads, separately approved
+ChatGPT analyses and a competitive, evidence-linked quest board without paid AI
+or duplicate XP. Reviews keep immutable numbers and six readable coaching sections.
+A dedicated Obsidian notebook is prepared at F:\Ahsan OS\Notes; its first secure
+pairing/download remains an owner-device acceptance step, not a completed sync.
+
 Encrypted local backups run daily at 03:00 Asia/Karachi while signed in. The owner
 chose local-only storage: these copies cannot protect against loss of this PC or
 its drive. Source code is on GitHub; personal records and recovery keys are not.

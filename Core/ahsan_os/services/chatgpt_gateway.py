@@ -29,7 +29,7 @@ class Item(Input):
         'journal_save','journal_edit','journal_summary','dated_context','note_edit','learning_book','learning_session','learning_review','screen_time','attachment_reserve',
         'prayer_record','prayer_preferences','prayer_snooze','routine_update','digital_enroll','digital_policy','digital_device',
         'finance_account','finance_transaction','finance_transfer','finance_reverse','finance_reconcile','finance_budget','finance_goal','finance_obligation',
-        'checkin_submit','notification_policy','notification_control','finance_question','journal_equivalent']
+        'checkin_submit','notification_policy','notification_control','finance_question','journal_equivalent','coaching_review_save','quest_change']
     parameters: dict
 
 
@@ -57,6 +57,9 @@ def source_text(session,settings,identity):
 
 def read(session,settings,name,args):
     require(session,settings,'read_records')
+    if name in {'coaching_context','quests'}:
+        from .coaching_loop import context,quests
+        return (context if name=='coaching_context' else quests)(session,settings,args)
     if name in {'checkin_context','notification_status','finance_questions'}:
         from .accountability import read as accountability_read
         return accountability_read(session,settings,name,args)
@@ -189,6 +192,10 @@ def read(session,settings,name,args):
 def normalized(session,settings,item):
     from .actions import CommitmentParams,CompletionParams,RemovalParams,WorkspaceParams
     op=item.operation;p=dict(item.parameters)
+    if op in {'coaching_review_save','quest_change'}:
+        from .coaching_loop import validate
+        return {'operation':op,'parameters':validate(session,settings,op,p),
+            'destination':'Encrypted Core record, exact approved evidence/target; no new XP, provider call or automatic notification.'}
     from .accountability import OPS as accountability_ops,validate as accountability_validate
     if op in accountability_ops:
         return {'operation':op,'parameters':accountability_validate(session,settings,op,p),'destination':'Encrypted Core accountability record only; no journal, activity, XP or actual Telegram delivery is implied.'}
@@ -360,7 +367,10 @@ def confirm(session,settings,identity,fingerprint):
         for index,raw in enumerate(items):
             op=raw['operation'];p=raw['parameters'];source=f'chatgpt:{identity}:{index}'
             from .accountability import OPS as accountability_ops
-            if op in accountability_ops:
+            if op in {'coaching_review_save','quest_change'}:
+                from .coaching_loop import execute
+                result=execute(session,settings,op,p,source)
+            elif op in accountability_ops:
                 from .accountability import execute as accountability_execute
                 result=accountability_execute(session,settings,op,p,source)
             elif op.startswith('finance_'):

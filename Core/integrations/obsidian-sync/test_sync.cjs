@@ -25,7 +25,7 @@ class Plugin {
   async saveData(data) { this.app.pluginData = structuredClone(data); }
 }
 const context = { module: { exports: {} }, require: () => ({ Plugin, PluginSettingTab: class { constructor(app) { this.app=app; } }, Setting: class {}, Notice: class {}, Modal: class {}, TFile }),
-  crypto, TextEncoder, TextDecoder, Uint8Array, btoa, atob, console,
+  crypto, URL, TextEncoder, TextDecoder, Uint8Array, btoa, atob, console,
   window: { setInterval: () => 1, setTimeout: () => 1, clearTimeout() {} }, document: { visibilityState: 'visible' } };
 vm.runInNewContext(fs.readFileSync(__dirname + '/main.js','utf8'),context);
 const Connector = context.module.exports;

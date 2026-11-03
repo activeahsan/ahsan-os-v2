@@ -305,7 +305,22 @@ def document(document_id: str, revision: int | None = Query(default=None, ge=1),
 @router.post('/operations')
 async def operation(request: Request, current: VaultDevice = Depends(device), session: Session = Depends(get_session), settings: Settings = Depends(get_settings)):
     payload = await bounded_body(request, vault.Mutation)
-    return run(session, lambda: vault.mutate(session, current.vault_id, current.device_id, payload, settings))
+    def apply():
+        from .services.permissions import require
+        require(session, settings, 'note_changes')
+        result = vault.mutate(session, current.vault_id, current.device_id, payload, settings)
+        # Keep registered journal recall aligned with the approved component
+        # revision, instead of indexing it only as an unrelated ordinary note.
+        if payload.document_id and result.get('status')=='synced':
+            from .services.accountability import private_rows, body
+            from .services.journals import _index
+            for row in private_rows(session, settings, 'journal_record'):
+                data = body(row, settings)
+                for component, identity in data['documents'].items():
+                    if identity == payload.document_id:
+                        _index(session, settings, row.action_id, data['on'], component, result)
+        return result
+    return run(session, apply)
 
 
 @router.post('/admin/import')

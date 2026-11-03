@@ -113,6 +113,8 @@ def validate_legacy_edit(session,settings,raw):
     require(session,settings,'note_changes')
     p=LegacyEdit.model_validate(raw).model_dump()
     current=read_legacy(session,settings,p['document_id'])
+    if current.get('edit_policy') in {'read_only','journal_confirmation'}:
+        raise ValueError('Protected generated document or registered journal: use a separate reflection or the exact journal_edit workflow')
     if current['revision']!=p['expected_revision']:raise ValueError('Document revision changed; refresh preview')
     if current['content'].count(p['find'])!=1:raise ValueError('Choose one unique exact passage')
     _safe(current['content'].replace(p['find'],p['replace'],1))

@@ -6,6 +6,12 @@ const require=createRequire(import.meta.url),ts=require('typescript');
 const exports={};
 vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../lib/chatgpt-workspace.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,require,Date,Object,JSON,Error});
 let checks=0;
+for(const name of ['coaching_context','quests']){
+  assert.ok(exports.workspaceTools.find(t=>t.name===name)?.annotations.readOnlyHint);checks++;
+}
+for(const name of ['coaching_review_save','quest_change']){
+  assert.ok(exports.workspaceTools.find(t=>t.name==='preview_'+name)?.inputSchema.properties.parameters);checks++;
+}
 const domainTool=exports.workspaceTools.find(t=>t.name==='digital_domain_audit');
 assert.ok(domainTool?.annotations.readOnlyHint);checks++;
 assert.deepEqual(Array.from(domainTool.inputSchema.required),['date_from','date_to']);checks++;
@@ -20,6 +26,14 @@ assert.ok(exports.workspaceTools.find(t=>t.name==='preview_journal_summary'));ch
 assert.ok(exports.workspaceTools.find(t=>t.name==='preview_log').inputSchema.properties.parameters.properties.occurred_on);checks++;
 assert.equal(new Set(exports.workspaceTools.map(t=>t.name)).size,exports.workspaceTools.length);checks++;
 const calls=[];const call=async(op,payload)=>{calls.push({op,payload});return {state:op==='preview'?'proposed':'completed',synthetic:true};};
+for(const name of ['coaching_context','quests']){
+ await exports.workspaceCall(name,{date_from:'2026-10-20',date_to:'2026-10-22'},call);
+ assert.equal(calls.at(-1).op,'read');assert.equal(calls.at(-1).payload.name,name);checks++;
+}
+for(const name of ['coaching_review_save','quest_change']){
+ await exports.workspaceCall('preview_'+name,{request_id:'synthetic-coaching',parameters:{}},call);
+ assert.equal(calls.at(-1).op,'preview');assert.equal(calls.at(-1).payload.items[0].operation,name);checks++;
+}
 await exports.workspaceCall('digital_domain_audit',{date_from:'2026-10-20',date_to:'2026-10-22',limit:2,cursor:'opaque'},call);
 assert.equal(calls.at(-1).op,'read');assert.equal(calls.at(-1).payload.name,'digital_domain_audit');assert.equal(calls.at(-1).payload.arguments.cursor,'opaque');checks++;
 for(const operation of ['commitment_create','commitment_complete','commitment_remove','commitment_reschedule','obsidian_save','canonical_correction','journal_save','journal_edit','dated_context','note_edit','learning_book','learning_session','learning_review','screen_time','attachment_reserve','prayer_record','prayer_preferences','prayer_snooze','routine_update']){

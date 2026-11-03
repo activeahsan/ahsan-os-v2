@@ -5,11 +5,14 @@ import json
 import math
 from .metric_resolution import ALIASES
 
-VERSION='concise-coaching-v1'
+VERSION='evidence-coaching-v2'
 SOURCES={'pulshealth':'PulsHealth','mi_fitness':'Mi Fitness','apple_health':'Apple Health',
          'telegram':'Telegram','self_report':'self-report','daily_pulse':'Daily Pulse','dashboard_command':'dashboard'}
 LABELS={'lecture_parts':'lecture parts','questions_solved':'questions','focused_minutes':'focus minutes',
-        'workout_minutes':'exercise minutes','sleep_duration':'measured sleep','time_in_bed':'Time in Bed','steps':'steps'}
+        'workout_minutes':'exercise minutes','sleep_duration':'measured sleep','time_in_bed':'Time in Bed','steps':'steps',
+        'business.dials':'business dials','work.dials':'work dials','business.calls':'business calls',
+        'work.calls':'work calls','business.meetings':'business meetings','work.meetings':'work meetings',
+        'walking_running_distance':'walking/running distance','active_energy':'active energy'}
 
 
 def numeric(value):
@@ -31,7 +34,7 @@ def _brief(packed,revision_id):
         if name not in selected:continue
         _,m,pieces=selected[name];days=m.get('coverage_days',0)
         source=SOURCES.get(pieces[1] if len(pieces)>1 else '', 'recorded source')
-        if name in {'lecture_parts','questions_solved','focused_minutes','workout_minutes'}:
+        if name in {'lecture_parts','questions_solved','focused_minutes','workout_minutes','business.dials','work.dials','business.calls','work.calls','business.meetings','work.meetings'}:
             fact=f"You logged {m['total']:g} {LABELS[name]} across {days} recorded days."
             study=study or name!='workout_minutes'
         else:
@@ -41,7 +44,7 @@ def _brief(packed,revision_id):
             fact=f"{LABELS[name].capitalize() if name!='time_in_bed' else LABELS[name]} averaged {m['average']:g}{unit} per {basis} ({source}; {days} days)."
             if name=='time_in_bed':fact+=' This measures time in bed, not time asleep.'
         facts.append(fact)
-        if len(facts)==3:break
+        if len(facts)==10:break
     completed=sum(x.get('status')=='completed' for x in c.get('commitments',[]))
     open_count=sum(x.get('status') in {'proposed','confirmed','in_progress'} for x in c.get('commitments',[]))
     coverage=c.get('coverage',{}).get('events')
@@ -73,10 +76,12 @@ def _brief(packed,revision_id):
     else:steps.append('Choose one activity you actually want to do next, then record its completion. No need to create a long task list.')
     if not pulses or pulses<3:steps.append('At the next check-in, add your mood, energy and stress ratings. That will give the activity numbers some personal context.')
     elif not open_count:steps.append('Notice what made your next session easier or harder and tell Telegram. That explanation can help future reviews.')
-    sections=[{'heading':'What stood out','paragraphs':[],'items':facts}]
-    if changes:sections.append({'heading':'What changed','paragraphs':changes,'items':[]})
-    sections += [{'heading':'What needs attention','paragraphs':watch[:2],'items':[]},
-                 {'heading':'Try next','paragraphs':[],'items':steps[:2]}]
+    sections=[{'heading':'Wins','paragraphs':[],'items':facts},
+        {'heading':'What needs attention','paragraphs':watch[:2],'items':[]},
+        {'heading':'Patterns and possible explanations','paragraphs':changes or ['No compatible change or personal causal explanation is established in this snapshot.'],'items':[]},
+        {'heading':'Biggest bottleneck','paragraphs':['Incomplete evidence limits explanation; compare similar work opportunities before blaming motivation.' if not numeric(coverage) or coverage<.7 else 'No single causal bottleneck is established. Review the open commitments and your own context with ChatGPT.'],'items':[]},
+        {'heading':"Next week’s experiment",'paragraphs':['Proposed, not an accepted quest. Choose one adjustment and define how you will measure it.'],'items':steps[:1]},
+        {'heading':'Evidence and gaps','paragraphs':['Based on frozen report revision '+revision_id+'. Missing data is unknown. Increased activity is not automatically better; no diagnoses or causal percentages.'],'items':[]}]
     text=intro+'\n\n'+'\n\n'.join(s['heading']+'\n'+'\n'.join(s['paragraphs']+['• '+x for x in s['items']]) for s in sections)
     return {'intro':intro,'sections':sections,'text':text,'revision_id':revision_id,
         'input_hash':hashlib.sha256(packed.encode()).hexdigest(),'format_version':VERSION,'word_count':len(text.split())}

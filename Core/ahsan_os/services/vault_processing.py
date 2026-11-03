@@ -56,6 +56,13 @@ def materialize(session, settings, source_key, sections):
 def materialize_job(session,settings,job):
     if not settings.cloud_vault_materialization_enabled:
         raise VaultError('cloud_materialization_disabled',503)
+    if getattr(job,'job_type',None)=='report_mirror':
+        from ..models import ReportPeriod, ReportRevision
+        from .coaching_reports import mirror_report
+        report=session.get(ReportPeriod,job.payload['report_id'])
+        revision=session.get(ReportRevision,job.payload['revision_id'])
+        if not report or not revision or job.user_id!=settings.user_id:raise VaultError('delivery_owner_mismatch')
+        return mirror_report(session,settings,report,revision)
     if getattr(job,'job_type',None)=='context_statement':
         import base64,html
         from .conversation_history import decrypt_history

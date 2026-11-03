@@ -2,6 +2,92 @@
 
 ## Current state — November 3, 2026
 
+### Coaching loop release — November 4
+
+Core build: coaching-loop-v1-20261104. The owner-private dashboard now includes
+an approved quest board inside Recorded Progress, and the connector defines
+coaching_context, quests, preview_coaching_review_save and preview_quest_change
+(86 tools in the tested catalog). Existing Plus ChatGPT provides reasoning;
+paid API inference remains disabled. No second chatbot or autonomous review model.
+
+coaching_context returns owner-scoped current metric pages with encrypted cursors
+bound to evidence fingerprints, exact source/unit/partition series, descriptive
+observed highs, field-wise ratings, journal references, frozen report revisions
+and approved analysis document references. Preceding measured sleep is separate
+from preceding self-report; Time in Bed is never a substitute. Bounded personal
+context excerpts declare possible truncation. For at most 31 dates, retained
+minimized activity is overlap-resolved into gross device-state time, adjacent
+foreground switching, estimated returns and longest same-app/domain block.
+Idle/excluded/conflicting intervals break blocks; no names, intentions or diagnoses
+are inferred. Larger activity windows explicitly require smaller reads. Journals,
+finance and full domain inventories remain separate authenticated reads when relevant.
+
+Quests are encrypted versioned CoachAction records with immutable history and
+the existing exact preview/fingerprint/permission/receipt confirmation. A maximum
+of one active main and two active side quests overlap any Karachi local day.
+Targets specify one exact metric/source/unit/partition and a <=31-day expiry.
+Completion requires approved current evidence meeting the unchanged accepted
+target; expired quests are not newly actionable. No quest creates a duplicate
+activity or XP entry. Levels are 1+floor(lifetime XP/100); existing award rules,
+category caps and ledger remain unchanged. Rest/missing logs incur no penalty.
+Accepted quests are included in check-in context, not a new notification stream.
+
+Report presentation now uses Wins; What needs attention; Patterns and possible
+explanations; Biggest bottleneck; Next week's experiment; Evidence and gaps.
+All numbers still come from the frozen revision. Unequal-length report windows
+are not compared. New publications enqueue an idempotent, protected Markdown
+mirror; a failed notebook copy cannot roll back publication. Existing Discord
+publication deduplication, Sunday-Saturday weeks and Sunday 08:00 Karachi remain.
+An explicit release helper copied only the latest published October 25-31 review:
+job 465328ec-7ca7-42be-862c-5b343349618c completed, document revision 1/cursor 1220.
+No extra notification or historical queue replay occurred. ChatGPT analyses save
+as separate approved notes under 06 Reviews/Assistant, without changing report input.
+
+Obsidian 1.13.7 is installed under LocalAppData/Programs/Obsidian. The dedicated
+F:\Ahsan OS\Notes notebook contains the updated Ahsan OS Sync plugin; directory
+access is restricted to this Windows owner and SYSTEM. Its HTTPS address is
+configurable; changing host requires local disconnect before credentials can be
+sent elsewhere. SecretStorage retains tokens and encrypted sync state. Ordinary
+notes sync both ways; generated reports, evidence/system files and financial
+paths reject ordinary device edits. Journal replacements need exact local review
+and confirmation, keep stable components/revisions and update registered recall.
+Conflicts preserve all versions. Obsidian must be open for its plugin to sync.
+
+prepare_notebook.py refuses nonempty destinations and preserves old registrations
+and their original map under production/before-notebook-20261104. Only the clean
+notebook is marked to reopen; the legacy private tree is not a notes workspace.
+pair_notebook.py displays/copies a ten-minute one-use pairing code locally; do not
+send codes/tokens to chat. The desktop notebook was opened, but pairing, its first
+download and phone sync were NOT observed at the release check (zero local notes).
+The old writer and 217 retained October 25-29 blocked vault jobs stay untouched.
+
+Verification: 112 provider-denied Python checks passed, 3 PostgreSQL-specific
+cases skipped in that suite. A separate real PostgreSQL concurrent-quest race
+passed in a new random schema of the dedicated loopback ahsan_repair_synthetic
+database; the test schema was dropped by the fixture, not production tables.
+Seven Obsidian restart/conflict tests, 68 connector transport checks and 8 journal
+connector checks passed. TypeScript and production build passed. Hosted publication
+source 5f2b122b206430c256a1cd045ba79f490feefd7f (including receipt-before-retry
+handling on the quest board) retained owner-only access, MCP and environment
+revision 4. Public/loopback reads
+for quests, coaching_context, finance, journals and notifications returned 200;
+anonymous reads remained denied. The existing authenticated connector notification
+read also succeeded. Four new tool definitions are tested/published, but this chat's
+cached tool catalog has not exposed them yet; do not claim a real owner tool call
+until refreshed. A service-only Site probe correctly failed without visitor identity;
+no identity headers or consent were forged. Browser visual QA remains unverified.
+
+No synthetic production quests/journals/transactions or test notifications were
+created. Events remain 2549, XP entries 22, attachments zero and migration 0014.
+Vault documents/revisions increased only by the genuine published-review mirror,
+from 294/1219 to 295/1220. Both historical blocked inbound items remain blocked.
+No reminders, prayer preferences, spending ceiling or collection scope changed.
+Source rollback archive is production/before-notebook-20261104/source-before-coaching.tar.
+To roll back, stop the host and revert these code changes; preserve the current
+database, note revisions, device records and receipts. Disable only the new plugin
+if necessary; never restore the retired writer or replay historical queues. The
+old Obsidian registration map is retained, not automatically restored over edits.
+
 ### Connections check — November 4
 
 Vault clarification: the encrypted vault is still the canonical document store

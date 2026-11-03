@@ -486,6 +486,10 @@ def process_report_schedule(session: Session, settings: Settings, now_utc: datet
             continue
         # Publication does not depend on Windows availability.
         published_revision = publish_report(session, report)
+        if settings.cloud_vault_enabled and settings.cloud_vault_materialization_enabled:
+            queue_projection(session,event_id=None,user_id=settings.user_id,target='obsidian',job_type='report_mirror',
+                payload={'report_id':report.report_id,'revision_id':published_revision.revision_id},
+                dedupe_key='report-mirror:'+published_revision.revision_id)
         from .accountability import cutover
         if not cutover(settings,now_utc):
             from .report_coaching import coaching_for_revision
