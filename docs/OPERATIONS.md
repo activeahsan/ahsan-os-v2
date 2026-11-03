@@ -4,6 +4,29 @@
 
 ### Connections check — November 4
 
+Vault clarification: the encrypted vault is still the canonical document store
+used by journal original/summary persistence, revisions and authorized historical
+recall. It now lives in desktop PostgreSQL, not an Obsidian application window.
+Obsidian was not running during inspection; its remembered local workspace and
+files remain, but its legacy writer stays disabled. No new device was paired.
+
+All 294 current document revisions passed authenticated decryption/checksum
+verification without exporting text or changing data. Storage is 261567084 bytes
+of the 1 GiB quota, with no open conflicts. The active paired device last contacted
+Core October 26 and acknowledged cursor 1219/1219; this is not fresh device sync.
+There are 217 retained blocked Obsidian-target jobs created October 25–29; none
+were replayed or modified. No post-cutover pending/blocked vault jobs were found.
+
+The old Connections freshness calculation treated time since the last successful
+write as a heartbeat. The new owner-scoped read-only readiness projection checks
+configuration, capacity and the latest current revision's authenticated ciphertext.
+It keeps last-write timestamps unchanged, explicitly leaves device sync unverified,
+and preserves unrelated errors. Quota, corruption, disabled storage and other-owner
+cases cannot appear healthy. 29 focused vault/visibility/processing tests passed.
+Core was restarted normally and public authenticated readback verified storage
+healthy with preserved canonical counts. This is not evidence of a new journal
+save, an Obsidian download or historical-queue recovery.
+
 The Connections API now omits retired Windows-writer/Obsidian and replaced
 Telegram entries without deleting their durable history. PulsHealth is hidden
 only after a successful HealthySync receipt and matching Apple Health transport;

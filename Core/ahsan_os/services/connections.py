@@ -31,7 +31,55 @@ def connection_snapshot(row, settings):
         'details':{**row.details,**({'retired':True,'reason':'Replaced by desktop Core/Discord; retained history, not an active sync dependency.'} if retired else {})}}
 
 
-def active_connection_snapshots(rows, settings):
+def vault_readiness_snapshot(session, settings, snapshot):
+    """Storage readiness is not the age of a write or a device-sync receipt.
+
+    This is a read-only, owner-scoped check of configuration, quota and the
+    latest current revision's authenticated ciphertext. Never manufacture a
+    successful write timestamp or device acknowledgement.
+    """
+    from sqlalchemy import select
+    from ..vault_models import CloudVault, VaultDocument, VaultRevision
+    from .cloud_vault import VaultError, decrypt_revision, require_enabled
+
+    snapshot = {**snapshot, 'details': {**snapshot['details'],
+        'storage_location': 'desktop_database',
+        'readiness_checked_at': utc_now().isoformat(),
+        'last_write_at': snapshot['last_success_at'],
+        'device_sync_verified': False}}
+    try:
+        require_enabled(settings)
+        vault = session.scalar(select(CloudVault).where(CloudVault.user_id == settings.user_id))
+        if vault is None:
+            raise VaultError('vault_not_provisioned', 503)
+        if vault.stored_bytes >= settings.cloud_vault_storage_limit_bytes:
+            raise VaultError('vault_storage_limit_uploads_paused', 413)
+        latest = session.scalar(select(VaultRevision).join(VaultDocument,
+            VaultRevision.document_id == VaultDocument.document_id).where(
+            VaultDocument.vault_id == vault.vault_id,
+            VaultRevision.revision == VaultDocument.revision).order_by(
+            VaultRevision.server_received_at.desc(), VaultRevision.revision_id).limit(1))
+        if latest is not None:
+            decrypt_revision(latest, settings)
+        snapshot['details'].update(storage_readable=True,
+            latest_revision_checked=latest is not None,
+            stored_bytes=vault.stored_bytes,
+            storage_limit_bytes=settings.cloud_vault_storage_limit_bytes,
+            latest_revision_at=latest.server_received_at.isoformat() if latest else None)
+        # Preserve unrelated operational errors; a read does not prove that a
+        # failed write, queue or device problem has been repaired.
+        if not snapshot['manual_intervention_required'] and not snapshot['failure_category']:
+            snapshot['status'] = 'healthy'
+    except VaultError as exc:
+        snapshot.update(status='error', failure_category=exc.code, manual_intervention_required=True)
+        snapshot['details']['storage_readable'] = False
+    except Exception:
+        snapshot.update(status='error', failure_category='vault_readiness_unavailable', manual_intervention_required=True)
+        snapshot['details']['storage_readable'] = False
+    return snapshot
+
+
+def active_connection_snapshots(rows, settings, session=None):
     """Hide retired display entries without changing durable connection history.
 
     PulsHealth is replaced only after an accepted HealthySync upload actually
@@ -51,6 +99,8 @@ def active_connection_snapshots(rows, settings):
             continue
         if row.integration == 'pulshealth' and replaced_health:
             continue
+        if row.integration == 'cloud_vault' and session is not None:
+            snapshot = vault_readiness_snapshot(session, settings, snapshot)
         snapshots.append(snapshot)
     return snapshots
 
