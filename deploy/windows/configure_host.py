@@ -59,6 +59,7 @@ def configure(state,source_config,source_key,archive,public_url):
         'api_port':api_port,'key_file':str(key_file),'restore_receipt':str(receipt),
         'source_archive':str(archive),'config_ciphertext':str(state/'runtime-config.bin'),
         'desktop_activation_approved':True,'worker_enabled':False,
+        'discord_gateway_enabled':config['worker'].get('NOTIFICATION_CHANNEL')=='discord',
         'worker_effective_at':(now+timedelta(days=1)).isoformat(),'public_url':public_url}
     manifest_path.write_text(json.dumps(manifest,indent=2),encoding='utf-8')
     return {'prepared':True,'worker_enabled':False,'api_port':api_port,'config_validated':True}

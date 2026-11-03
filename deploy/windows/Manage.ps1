@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('Start','Stop','Status','Restart','Backup','InstallStartup')]
+    [ValidateSet('Start','Stop','Status','Restart','Backup','InstallStartup','InstallBackup')]
     [string]$Action='Status',
     [Parameter(Mandatory=$true)][string]$Manifest
 )
@@ -34,4 +34,16 @@ if ($Action -eq 'Start' -or $Action -eq 'Restart') {
     $settings=New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero) -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
     Register-ScheduledTask -TaskName 'AhsanOS-DesktopHost' -Action $taskAction -Trigger $trigger -Principal $principal -Settings $settings | Out-Null
     Write-Output 'Startup installed for this Windows user after sign-in, not before sign-in.'
+} elseif ($Action -eq 'InstallBackup') {
+    if (-not (Test-Path -LiteralPath $resolvedManifest)) { throw 'Verified runtime manifest required first.' }
+    if ((Get-TimeZone).Id -ne 'Pakistan Standard Time') { throw 'Review backup time: Windows timezone is not Pakistan Standard Time.' }
+    $pythonWindowless=Join-Path $repo 'Core\.venv\Scripts\pythonw.exe'
+    if (-not (Test-Path -LiteralPath $pythonWindowless)) { throw 'Windowless Python runtime is required.' }
+    $arguments='"'+$hostScript+'" backup --manifest "'+$resolvedManifest+'"'
+    $taskAction=New-ScheduledTaskAction -Execute $pythonWindowless -Argument $arguments -WorkingDirectory (Join-Path $repo 'Core')
+    $trigger=New-ScheduledTaskTrigger -Daily -At '03:00'
+    $principal=New-ScheduledTaskPrincipal -UserId ([Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType Interactive -RunLevel Limited
+    $settings=New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -RestartCount 2 -RestartInterval (New-TimeSpan -Minutes 15) -ExecutionTimeLimit (New-TimeSpan -Minutes 30) -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+    Register-ScheduledTask -TaskName 'AhsanOS-DesktopBackup' -Action $taskAction -Trigger $trigger -Principal $principal -Settings $settings | Out-Null
+    Write-Output 'Encrypted local backup scheduled daily at 03:00 Asia/Karachi, while signed in; missed runs start when available. No upload or automatic deletion.'
 }

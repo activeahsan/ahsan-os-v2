@@ -60,15 +60,36 @@ def pg_control(manifest,state,operation):
 def backup(manifest,state,config,key):
     from sqlalchemy import create_engine
     from ahsan_os.services.stream_backup import write_snapshot,frames
+    import msvcrt
     destination=state/'backups';destination.mkdir(exist_ok=True)
-    path=destination/('desktop-'+datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')+'.aosvaultbak')
-    engine=create_engine(config['api']['DATABASE_URL'],hide_parameters=True)
-    try:
-        info=write_snapshot(engine,path,key,batch_rows=32)
-        for _ in frames(path,key):pass
-    finally:engine.dispose()
-    log(state,'backup','authenticated_complete')
-    return info
+    # Task Scheduler prevents overlapping tasks; this lock also covers manual runs.
+    with (state/'backup.lock').open('a+b') as handle:
+        if handle.tell()==0:handle.write(b'1');handle.flush()
+        handle.seek(0);msvcrt.locking(handle.fileno(),msvcrt.LK_NBLCK,1)
+        status_path=state/'backup-status.json'
+        previous=json.loads(status_path.read_text()) if status_path.exists() else {}
+        attempted=datetime.now(timezone.utc).isoformat()
+        path=destination/('desktop-'+datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')+'.aosvaultbak')
+        partial=path.with_suffix(path.suffix+'.partial')
+        engine=None
+        try:
+            engine=create_engine(config['api']['DATABASE_URL'],hide_parameters=True)
+            info=write_snapshot(engine,partial,key,batch_rows=32)
+            for _ in frames(partial,key):pass
+            partial.rename(path)
+            result={**info,'path':str(path),'authenticated_footer':True,'completed_at':datetime.now(timezone.utc).isoformat()}
+            status={'state':'completed','attempted_at':attempted,'last_success':result}
+            log(state,'backup','authenticated_complete')
+        except Exception as exc:
+            status={'state':'failed','attempted_at':attempted,'failure_category':type(exc).__name__,
+                    **({'last_success':previous['last_success']} if previous.get('last_success') else {})}
+            log(state,'backup','failed')
+            raise
+        finally:
+            if engine is not None:engine.dispose()
+            temp=state/'backup-status.tmp'
+            temp.write_text(json.dumps(status,indent=2),encoding='utf-8');temp.replace(status_path)
+        return result
 
 
 def run(manifest,state,config):

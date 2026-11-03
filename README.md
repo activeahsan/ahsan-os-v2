@@ -20,6 +20,10 @@ reports Discord enabled and future slots scheduled. Scheduled phone push and
 voice-note acceptance remain real-use checks. No historical queues were replayed.
 See docs/OPERATIONS.md before running anything.
 
+Encrypted local backups run daily at 03:00 Asia/Karachi while signed in. The owner
+chose local-only storage: these copies cannot protect against loss of this PC or
+its drive. Source code is on GitHub; personal records and recovery keys are not.
+
 ## Layout
 
 - Core/: application, migrations, integrations, focused tests and backup tools.

@@ -58,6 +58,13 @@ host-encryption.key private and independently recoverable.
 
 Use deploy/windows/Manage.ps1 with -Manifest pointing at host.json and -Action
 Start, Stop, Restart, Status or Backup. Start is a request, not a readiness receipt.
+InstallBackup registers AhsanOS-DesktopBackup daily at 03:00 Asia/Karachi. It uses
+windowless Python, runs only while this Windows user is signed in, retries twice
+at 15-minute intervals, skips concurrent runs, and starts missed runs when
+available. It does not wake the PC, upload files or delete old backups. Task
+Scheduler's last result and production/backup-status.json are the status sources;
+last_success identifies an authenticated complete archive even after a later
+failed attempt. .partial files are incomplete and must never be restored.
 verify_host.py checks authenticated reads and anonymous rejection without printing
 personal content. AhsanOS-DesktopHost starts after Windows sign-in, not before it,
 and retries controller failures. API/worker child failures restart automatically.
@@ -101,10 +108,48 @@ The first desktop backup (SHA256
 69c4eb0b7ede96c1bc84f123ffef6614c0dc44b9c8aafd6dde3e36a8a95a6ef3)
 passed a separate PostgreSQL restore: 42 tables, 19799 rows, exact readback and
 test-schema rollback verified. This copy is still on this PC, not off-machine.
-No automatic deletion is installed. A verified off-machine backup destination is
-still required; do not upload private backups to a new destination without consent.
-GitHub contains source, not personal data or keys. Losing this PC before an
-off-machine copy is established remains a data-loss risk.
+The first AhsanOS-DesktopBackup scheduled-task run completed November 3 at
+17:30:36 Asia/Karachi (Task Scheduler result 0). Its archive SHA256 is
+de7adad7ddd2e13241fdf5ffe3b52d5dafd4cee7c476eb86e52ad14b3793fe03:
+42 tables, 20918 rows, 280937154 bytes. A separate PostgreSQL restore matched
+every row, verified schema rollback and stopped the isolated server. Production
+services were not stopped or used as the restore destination. Seven focused
+backup/process/recovery checks passed; the changed-source credential scan found
+no private values. The next automatic run is November 4 at 03:00 Asia/Karachi.
+No automatic deletion is installed. On November 3 the owner selected local-only
+backup storage; no off-machine destination is authorized. GitHub contains source,
+not personal data or keys. These backups protect against application problems,
+not loss of the PC or its drive. Monitor free disk space; older copies are not
+silently removed. At this snapshot size, daily copies consume about 8 GB/month;
+the last checked C: free space was approximately 15 GB before restore testing.
+
+For recovery, retain the selected complete .aosvaultbak, host-encryption.key and
+runtime-config.bin together with host.json as a path map, but keep the key secret
+and outside Git. The configuration contains the record-decryption credentials;
+an archive or code clone alone cannot replace it. Preserve any nonempty vault,
+attachments and oauth directories in protected storage as well. Do not copy the
+live PostgreSQL data directory as a substitute for a consistent backup.
+
+On a replacement Windows host, after installing the documented prerequisites:
+
+1. Clone the private source and run deploy/windows/Setup.ps1.
+2. Run verify_recovery.py --postgres-bin <PG-bin> --source <archive>
+   --key-file <host-encryption.key> --work <NEW-isolated-check-folder>.
+3. Run prepare_database.py with the same source/key/PG-bin and --state pointing
+   at a NEW protected runtime directory. Never use the existing live directory.
+4. Run configure_host.py --state <new-runtime> --source-config <runtime-config.bin>
+   --source-key <host-encryption.key> --archive <archive> --public-url <new-HTTPS-URL>.
+   It replaces machine-specific database/endpoint paths and leaves the worker off.
+   Recovered Discord configuration enables only the gateway for verification.
+5. Restore any separate files and reauthorize providers that require device-bound
+   credentials. Establish the new HTTPS Funnel, update the existing private Site's
+   backend URL, and install startup through Manage.ps1 -Action InstallStartup.
+6. Verify the owner-private channel/gateway, authenticated website/connector,
+   backup restoration and retired-service exclusions. Stop the old host before
+   enabling one replacement worker. Choose a fresh prospective cutover, never
+   replay old queues, then install the local backup task with InstallBackup.
+
+Never upload runtime-config.bin, keys, archives, raw records or logs to GitHub.
 
 Discord checks passed 130 focused cases with isolated PostgreSQL, including the
 64-bit snowflake claim regression. Subsequent reply/voice-reference checks passed
