@@ -4,6 +4,11 @@ Read README.md and docs/OPERATIONS.md before running services. Core is authorita
 Dashboard proxies authenticated requests to Core. Retain the exact preview,
 owner approval, fingerprint, revision and receipt checks for canonical writes.
 
+The owner organized project storage under F:\Ahsan OS. Active source is Repository;
+the manifest is Private/DesktopHost/production/host.json. PostgreSQL binaries are
+Tools/PostgreSQL17/bin. Legacy C: paths are junctions retained for compatibility.
+Chats and Private must stay outside Git; do not relocate app-owned global history.
+
 Never commit credentials, encryption keys, database contents, personal records,
 logs, diagnostic packets or backups. Use deployment configuration outside this
 checkout. Do not run retired Core/app.py or Core/ahsan_os/windows_worker.py.

@@ -2,6 +2,25 @@
 
 ## Current state — November 3, 2026
 
+The owner moved project storage to F:\Ahsan OS (NTFS, separate physical disk from
+C:). Active source is F:\Ahsan OS\Repository. Protected runtime is
+F:\Ahsan OS\Private\DesktopHost\production; PostgreSQL binaries are under
+F:\Ahsan OS\Tools\PostgreSQL17\bin. Both scheduled tasks use these F: paths.
+The old Desktop/Ahsan OS and Documents/ChatGPT/OS 2/AhsanOS locations are
+compatibility junctions. Do not create independent production copies there.
+Original pre-move safety copies remain on C: under names ending
+.before-drive-F-20261103 because automatic cleanup was blocked. They are inactive,
+not deleted. Do not circumvent that restriction with a different deletion method.
+Backups links to Private/DesktopHost/production/backups. Chats holds local
+visible-message snapshots and available attachments, not live app databases.
+Shared Windows installations (Python/Tailscale/Discord) retain normal locations.
+
+The stopped database/private copy matched SHA256 for 3729 critical files
+(1870043501 bytes), and 540 source files matched. Seven focused export/path/
+backup tests passed. Journal, finance, XP and both retained blocked intakes
+passed unchanged readback after relocation; local/public reads and authenticated
+connector status succeeded. No cutover timestamp or notification policy changed.
+
 Core and restored PostgreSQL run on this Windows desktop. The existing hosted
 owner-private dashboard and connector use https://desktop-839el8q.tailbb46be.ts.net
 as their backend. The dashboard address remains unchanged. Website version 35
@@ -51,7 +70,7 @@ one exact recent owner-sent /help and its reply while the worker is paused; it
 never starts maintenance or drains unrelated queues. Inspect receipts after any
 uncertain result; never blindly resend. These helpers print only safe metadata.
 
-Runtime state is outside Git, in the original project's DesktopHost/production.
+Runtime state is outside Git, in F:\Ahsan OS\Private\DesktopHost\production.
 The directory is restricted to this Windows user and SYSTEM. host.json contains
 paths/ports; configuration is encrypted in runtime-config.bin. Keep its matching
 host-encryption.key private and independently recoverable.

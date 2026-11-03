@@ -7,6 +7,11 @@ delivery channels. Personal state is deliberately absent from this repository.
 
 ## Current status
 
+Project root: F:\Ahsan OS. This checkout is Repository; protected runtime and
+historical workspace are under Private. Backups is a link to the protected daily
+backup folder. Chat snapshots are under Chats, outside this Git repository.
+The former C: project locations are compatibility junctions, not extra hosts.
+
 Core and the recovered PostgreSQL database now run on the Windows desktop.
 The existing owner-private hosted dashboard and ChatGPT connector use the new
 authenticated HTTPS backend. All 42 recovered tables and 19727 rows passed exact
