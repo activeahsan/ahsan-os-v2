@@ -24,14 +24,21 @@ finance/journal/notification reads and anonymous rejection passed. Counts remain
 2549 events, 22 XP, 294 vault documents, 1219 revisions, migration 0014; both
 historical blocked intakes stayed untouched. No schedules or credentials changed.
 
-Google reconnect currently returns redirect_uri_mismatch. The configured exact
-callback is https://desktop-839el8q.tailbb46be.ts.net/oauth/google/callback;
-register it on the existing Google OAuth web client before retrying sign-in.
-Keep other redirect URIs/scopes unchanged. Google Drive backup is still enabled
-in recovered configuration but unauthorized, despite local backups being the
-owner-selected recovery destination; do not upload or hide that warning. Its
-retirement or reauthorization needs an explicit owner choice. Local daily backups
-continue independently. Cloud vault capacity is repaired, not fresh-sync verified.
+Google reconnect initially returned redirect_uri_mismatch. The owner registered
+https://desktop-839el8q.tailbb46be.ts.net/oauth/google/callback on the existing
+Google OAuth client and reconnected successfully. Independent read-only requests
+then returned 200 for the configured spreadsheet, Drive files and calendar list;
+the existing Ahsan OS calendar was found. The blank configured calendar ID is
+intentional: the connector discovers that named calendar. No provider writes or
+backup uploads were triggered by verification. Google Drive backup remains
+enabled in recovered configuration; the owner-selected local recovery backup
+also continues independently. Cloud vault capacity is repaired, not fresh-sync
+verified. Both retained blocked Telegram intakes remain untouched.
+
+The private Site cleanup published successfully, source
+73ecba371c349986319dafc9ea1ced88c0c132a7, environment revision 4, MCP retained.
+Browser visual QA was unavailable because the browser-control runtime could not
+initialize; TypeScript and the production build passed instead.
 
 ### HealthySync receiver
 
