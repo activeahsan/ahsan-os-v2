@@ -65,7 +65,7 @@ export async function pilotRpc(body:unknown,read:Read,call?:(operation:string,pa
   if(q.id===undefined)throw new Error('request_id_required');
   let result:unknown;
   if(q.method==='server/discover')result={supportedVersions:['2026-07-28'],capabilities:{tools:{}}};
-  else if(q.method==='initialize')result={protocolVersion:'2026-07-28',capabilities:{tools:{}},serverInfo:{name:'Ahsan OS',version:'1.0.0'},instructions:call?workspaceInstructions:'Read canonical evidence. No writes available.'};
+  else if(q.method==='initialize')result={protocolVersion:'2026-07-28',capabilities:{tools:{}},serverInfo:{name:'Ahsan OS',version:'1.1.0'},instructions:call?workspaceInstructions:'Read canonical evidence. No writes available.'};
   else if(q.method==='ping')result={};
   else if(q.method==='tools/list')result={tools:[...pilotTools,...(call?workspaceTools:[])]};
   else if(q.method==='tools/call'){

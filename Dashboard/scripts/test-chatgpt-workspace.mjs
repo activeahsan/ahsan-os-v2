@@ -6,6 +6,12 @@ const require=createRequire(import.meta.url),ts=require('typescript');
 const exports={};
 vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../lib/chatgpt-workspace.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,require,Date,Object,JSON,Error});
 let checks=0;
+for(const phrase of ['Discord is the default proactive channel','coaching_context','preview_coaching_review_save','preview_quest_change','named device acknowledgement','no standing authorization exists']){
+  assert.ok(exports.workspaceInstructions.includes(phrase));checks++;
+}
+for(const stale of ['Telegram only pushes','Core runs cloud reminders independently']){
+  assert.ok(!exports.workspaceInstructions.includes(stale));checks++;
+}
 for(const name of ['coaching_context','quests']){
   assert.ok(exports.workspaceTools.find(t=>t.name===name)?.annotations.readOnlyHint);checks++;
 }

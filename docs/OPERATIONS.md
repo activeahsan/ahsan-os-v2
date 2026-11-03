@@ -2,6 +2,25 @@
 
 ## Current state — November 3, 2026
 
+### Assistant handoff — November 4
+
+Read `docs/ASSISTANT_HANDOFF.md` for the copyable existing-ChatGPT handoff.
+Connector instructions 1.1.0 correct the retired Telegram/cloud wording and
+describe coaching_context, approved separate review saves, quest acceptance,
+Obsidian protections and desktop availability. Same Site/plugin identity and
+owner-only access; no new tools, permissions or canonical data changes in this
+instruction-only update. There are 86 workspace tool definitions plus four
+legacy pilot read tools, not 86 total MCP tools. Older sections below are
+time-stamped inspection snapshots; the later device acceptance update supersedes
+the earlier unpaired status. This chat's cached catalog still needs refresh
+before claiming authenticated use of the four new coaching/quest tools.
+Instruction update published as Site version 40, source
+c7fd0c495f01e548354e25de7e66aa83df60dc6d, deployment
+appgdep_6aea68dde3248191882f5043f70f2110 succeeded with MCP enabled and
+environment revision 4. Checks: TypeScript/build, 76 workspace mappings,
+8 journal mappings and 25 isolated pilot checks passed; authenticated connector
+notification read succeeded after publication. No data/configuration mutation.
+
 ### Coaching loop release — November 4
 
 Core build: coaching-loop-v1-20261104. The owner-private dashboard now includes
