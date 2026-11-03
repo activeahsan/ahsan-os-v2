@@ -68,6 +68,9 @@ failed attempt. .partial files are incomplete and must never be restored.
 verify_host.py checks authenticated reads and anonymous rejection without printing
 personal content. AhsanOS-DesktopHost starts after Windows sign-in, not before it,
 and retries controller failures. API/worker child failures restart automatically.
+The current controller was started through the Running Windows scheduled task,
+using windowless Python, not through a chat-owned terminal. Closing Codex/ChatGPT
+is not required for operation; the host still requires Windows sign-in and uptime.
 A Windows job prevents orphan children after a controller crash; restart verifies
 the exact PostgreSQL directory before adopting it. Normal restart passed; a full
 Windows reboot has not been tested. PostgreSQL and API listen only on loopback;

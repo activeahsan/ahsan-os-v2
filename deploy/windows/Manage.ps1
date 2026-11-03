@@ -27,12 +27,16 @@ if ($Action -eq 'Start' -or $Action -eq 'Restart') {
     if ($LASTEXITCODE -ne 0) { throw 'Operation failed; no private output was printed.' }
 } elseif ($Action -eq 'InstallStartup') {
     if (-not (Test-Path -LiteralPath $resolvedManifest)) { throw 'Verified runtime manifest required first.' }
+    $pythonWindowless=Join-Path $repo 'Core\.venv\Scripts\pythonw.exe'
+    if (-not (Test-Path -LiteralPath $pythonWindowless)) { throw 'Windowless Python runtime is required.' }
     $arguments='"'+$hostScript+'" run --manifest "'+$resolvedManifest+'"'
-    $taskAction=New-ScheduledTaskAction -Execute $python -Argument $arguments -WorkingDirectory (Join-Path $repo 'Core')
+    $existing=Get-ScheduledTask -TaskName 'AhsanOS-DesktopHost' -ErrorAction SilentlyContinue
+    if ($existing -and ($existing.Actions.Count -ne 1 -or $existing.Actions[0].Arguments -ne $arguments)) { throw 'Existing startup task targets another configuration; review before replacing.' }
+    $taskAction=New-ScheduledTaskAction -Execute $pythonWindowless -Argument $arguments -WorkingDirectory (Join-Path $repo 'Core')
     $trigger=New-ScheduledTaskTrigger -AtLogOn -User ([Security.Principal.WindowsIdentity]::GetCurrent().Name)
     $principal=New-ScheduledTaskPrincipal -UserId ([Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType Interactive -RunLevel Limited
     $settings=New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero) -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
-    Register-ScheduledTask -TaskName 'AhsanOS-DesktopHost' -Action $taskAction -Trigger $trigger -Principal $principal -Settings $settings | Out-Null
+    Register-ScheduledTask -TaskName 'AhsanOS-DesktopHost' -Action $taskAction -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
     Write-Output 'Startup installed for this Windows user after sign-in, not before sign-in.'
 } elseif ($Action -eq 'InstallBackup') {
     if (-not (Test-Path -LiteralPath $resolvedManifest)) { throw 'Verified runtime manifest required first.' }
