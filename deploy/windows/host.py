@@ -54,7 +54,8 @@ def pg_control(manifest,state,operation):
             ' -c log_statement=none -c log_min_error_statement=panic -c log_error_verbosity=terse','-w','start']
     elif operation=='stop':args+=['-m','fast','-w','stop']
     else:args+=['status']
-    return subprocess.run(args,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=90).returncode
+    return subprocess.run(args,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=90,
+                          creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0).returncode
 
 
 def backup(manifest,state,config,key):

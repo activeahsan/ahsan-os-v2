@@ -90,6 +90,9 @@ and retries controller failures. API/worker child failures restart automatically
 The current controller was started through the Running Windows scheduled task,
 using windowless Python, not through a chat-owned terminal. Closing Codex/ChatGPT
 is not required for operation; the host still requires Windows sign-in and uptime.
+PostgreSQL start/status/stop subprocesses also use CREATE_NO_WINDOW on Windows;
+the hidden supervisor must not spawn a visible pg_ctl console. This setting has
+a provider-denied regression test and was applied through a graceful restart.
 A Windows job prevents orphan children after a controller crash; restart verifies
 the exact PostgreSQL directory before adopting it. Normal restart passed; a full
 Windows reboot has not been tested. PostgreSQL and API listen only on loopback;

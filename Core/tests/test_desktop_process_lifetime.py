@@ -10,6 +10,22 @@ import sys
 import pytest
 
 
+@pytest.mark.skipif(os.name!='nt',reason='Windows console suppression')
+def test_postgres_control_runs_without_a_console(tmp_path,monkeypatch):
+    import importlib.util
+    from types import SimpleNamespace
+    path=Path(__file__).resolve().parents[2]/'deploy/windows/host.py'
+    spec=importlib.util.spec_from_file_location('desktop_windowless_host',path)
+    host=importlib.util.module_from_spec(spec);spec.loader.exec_module(host)
+    calls=[]
+    def run(args,**kwargs):calls.append(kwargs);return SimpleNamespace(returncode=0)
+    monkeypatch.setattr(host.subprocess,'run',run)
+    manifest={'postgres_data':str(tmp_path/'postgres-data'),'postgres_bin':str(tmp_path/'bin'),'postgres_port':12345}
+    for operation in ('status','start','stop'):assert host.pg_control(manifest,tmp_path,operation)==0
+    assert len(calls)==3
+    assert all(c['creationflags']==subprocess.CREATE_NO_WINDOW for c in calls)
+
+
 @pytest.mark.skipif(os.name!='nt',reason='Windows job lifetime contract')
 def test_controller_crash_terminates_its_children():
     scripts=Path(__file__).resolve().parents[2]/'deploy/windows'
