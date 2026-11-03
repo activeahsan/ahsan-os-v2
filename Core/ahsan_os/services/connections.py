@@ -19,6 +19,18 @@ def effective_connection_status(row, now=None):
     return row.status
 
 
+def connection_snapshot(row, settings):
+    """Runtime-aware display; historical receipts stay untouched."""
+    retired = row.integration in {'windows_worker','obsidian'} or (
+        row.integration=='telegram' and settings.notification_channel!='telegram')
+    return {'integration':row.integration,'status':'disabled' if retired else effective_connection_status(row),
+        'last_attempt_at':row.last_attempt_at.isoformat() if row.last_attempt_at else None,
+        'last_success_at':row.last_success_at.isoformat() if row.last_success_at else None,
+        'failure_category':None if retired else row.failure_category,
+        'manual_intervention_required':False if retired else row.manual_intervention_required,
+        'details':{**row.details,**({'retired':True,'reason':'Replaced by desktop Core/Discord; retained history, not an active sync dependency.'} if retired else {})}}
+
+
 def record_connection(
     session: Session,
     integration: str,

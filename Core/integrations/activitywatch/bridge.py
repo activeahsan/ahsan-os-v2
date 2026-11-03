@@ -171,7 +171,11 @@ def tick():
         if online:
             request(API,'/v1/digital-activity/heartbeat',c['token'],{'state':'paused' if pause else 'running',
                 'buffered':conn.execute('SELECT count(*) FROM pending').fetchone()[0],'bridge_version':VERSION})
-        if pause:c['cursor']=iso(floor(now));save_config(c);return
+        sync=current.get('sync_request') if online else None
+        if pause:
+            c['cursor']=iso(floor(now));save_config(c)
+            if sync and sync['state']=='requested':request(API,'/v1/digital-activity/sync-result',c['token'],{'request_id':sync['request_id'],'state':'paused'})
+            return
         cursor=max(stamp(c['cursor']),collection_start(stamp(c['paired_at'])));cutoff=floor(now-timedelta(minutes=10))
         # Outbox bounded by both age and count; never silently delete unsent data.
         if conn.execute('SELECT count(*) FROM pending').fetchone()[0]>=8640:raise RuntimeError('Outbox full; inspect connection')
@@ -200,6 +204,11 @@ def tick():
             conn.execute('DELETE FROM pending WHERE start=?',(start,));conn.commit()
         conn.execute('DELETE FROM signals WHERE end<?',(int(now.timestamp())-32*86400,))
     save_config(c)
+    if sync and sync['state']=='requested':
+        # Receipt means finalized evidence uploaded, not live/instantaneous capture.
+        remaining=stamp(c['cursor'])<cutoff
+        request(API,'/v1/digital-activity/sync-result',c['token'],
+            {'request_id':sync['request_id'],'state':'uploaded' if remaining else 'caught_up'})
 def single_instance():
     k=ctypes.WinDLL('kernel32',use_last_error=True);k.CreateMutexW.argtypes=[ctypes.c_void_p,ctypes.c_bool,ctypes.c_wchar_p];k.CreateMutexW.restype=ctypes.c_void_p
     handle=k.CreateMutexW(None,False,'Local\\AhsanOSDigitalBridge-'+hashlib.sha256(getpass.getuser().encode()).hexdigest()[:16])

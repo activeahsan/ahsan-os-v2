@@ -386,7 +386,7 @@ def smart_coach_reply(session: Session, query: AssistantQuery, context: dict[str
     def unavailable(category):
         context['reply_mode']='basic';context['fallback_category']=category
         return social_fallback(context,category) if social else coach_reply(context)
-    if context.get("safety_event") or not settings.openai_api_key:
+    if context.get("safety_event") or not settings.openai_api_enabled or not settings.openai_api_key:
         return fallback if context.get('safety_event') else unavailable('not_configured')
     if social and not settings.telegram_contextual_conversation_enabled:
         return unavailable('disabled')
@@ -514,6 +514,11 @@ def smart_coach_reply(session: Session, query: AssistantQuery, context: dict[str
                 inputs.append({"type":"function_call_output","call_id":call.call_id,
                     "output":json.dumps(result,ensure_ascii=False,default=str)})
         return unavailable('tool_round_limit')
-    except Exception:
+    except Exception as exc:
         # Do not log provider exceptions containing user prose, secrets, or tool inputs.
+        from openai import AuthenticationError,APIConnectionError,APITimeoutError,RateLimitError
+        if isinstance(exc,AuthenticationError):return unavailable('provider_authentication_failed')
+        if isinstance(exc,APITimeoutError):return unavailable('provider_timeout')
+        if isinstance(exc,APIConnectionError):return unavailable('provider_connection_failed')
+        if isinstance(exc,RateLimitError):return unavailable('provider_rate_or_quota_limit')
         return unavailable('provider_unavailable')

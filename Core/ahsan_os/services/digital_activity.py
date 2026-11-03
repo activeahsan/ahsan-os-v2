@@ -142,7 +142,30 @@ def authenticate(session,s,token):
 def device_config(session,s,row):
     from .permissions import policy as permissions
     return {'device_id':row.action_id,'state':row.status if permissions(session,s).explicit_logging else 'paused','policy':policy(session,s),'timezone':'Asia/Karachi',
-        'max_history_days':31,'raw_urls_and_titles_allowed':False}
+        'max_history_days':31,'raw_urls_and_titles_allowed':False,
+        'sync_request':row.proposal.get('sync_request')}
+
+def request_sync(session,s,identity):
+    """Bounded collection nudge, not permission to resume or change a policy."""
+    require(session,s,'explicit_logging');lock_owner(session,s.user_id)
+    row=owned_device(session,s,identity)
+    if row.status!='active':raise ValueError('Only an active collector may sync')
+    now=utc_now();prior=row.proposal.get('sync_request')
+    if prior and now-ensure_aware(datetime.fromisoformat(prior['requested_at']))<timedelta(seconds=60):
+        return {'device_id':identity,**prior}
+    value={'request_id':secrets.token_hex(16),'requested_at':now.isoformat(),'state':'requested'}
+    row.proposal={**row.proposal,'sync_request':value}
+    return {'device_id':identity,**value}
+
+def sync_result(session,s,row,p):
+    if set(p)!={'request_id','state'} or p['state'] not in {'uploaded','caught_up','needs_attention','paused'}:raise ValueError('Invalid sync result')
+    lock_owner(session,s.user_id);row=owned_device(session,s,row.action_id)
+    prior=row.proposal.get('sync_request')
+    if not prior or prior['request_id']!=p['request_id']:raise ValueError('Sync request changed')
+    if prior['state']=='requested':
+        row.proposal={**row.proposal,'sync_request':{**prior,'state':p['state'],'finished_at':utc_now().isoformat(),
+            'interval_through':row.proposal.get('last_interval_end')}}
+    return {'state':'acknowledged'}
 def domain_matches(d,rule):return bool(rule) and (d==rule or d.endswith('.'+rule))
 
 def domain_foreground_compatible(seg):
@@ -252,6 +275,7 @@ def read(session,s,args):
             'last_seen_at':d.proposal.get('last_seen_at'),'collector_state':d.proposal.get('collector_state'),
             'buffered':d.proposal.get('buffered',0),'last_interval_end':d.proposal.get('last_interval_end'),
             'browser_available':d.proposal.get('browser_available',False),
+            'sync_request':d.proposal.get('sync_request'),
             'connection':'recent' if d.proposal.get('last_seen_at') and ensure_aware(datetime.fromisoformat(d.proposal['last_seen_at']))>utc_now()-timedelta(minutes=15) else 'not_connected_or_stale'} for d in selected],
         'daily':sorted(daily.values(),key=lambda d:(d['on'],d['device_id'])),
         'top_apps':[{'name':k,'seconds':v} for k,v in sorted(apps.items(),key=lambda kv:-kv[1])[:15]],

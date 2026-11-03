@@ -1479,7 +1479,8 @@ def _dashboard_view(session: Session, settings: Settings, view: str) -> dict[str
         return {"events": [serialize_event(item) for item in rows]}
     if view == "connections":
         rows = list(session.scalars(select(ConnectionStatus).order_by(ConnectionStatus.integration)))
-        return {"connections": [{"integration": r.integration, "status": effective_connection_status(r), "last_attempt_at": r.last_attempt_at.isoformat() if r.last_attempt_at else None, "last_success_at": r.last_success_at.isoformat() if r.last_success_at else None, "failure_category": r.failure_category, "manual_intervention_required": r.manual_intervention_required, "details": r.details} for r in rows]}
+        from .services.connections import connection_snapshot
+        return {"connections": [connection_snapshot(r,settings) for r in rows]}
     if view == "privacy":
         count = session.scalar(select(func.count()).select_from(EncryptedEnvelope).where(EncryptedEnvelope.user_id == settings.user_id)) or 0
         oldest = session.scalar(select(func.min(EncryptedEnvelope.expires_at)).where(EncryptedEnvelope.user_id == settings.user_id))
@@ -1617,6 +1618,26 @@ def digital_domain_audit(date_from:str,date_to:str,domain:str|None=None,category
         'category':category,'device_id':device_id,'session_gap_minutes':session_gap_minutes,
         'limit':limit,'cursor':cursor,'policy_revision':policy_revision})
     except ValueError:raise HTTPException(422,'Invalid, changed or expired domain audit; restart pagination with current filters') from None
+
+@app.post('/v1/digital-activity/sync/{device_id}')
+def digital_request_sync(device_id:str,authorization:str|None=Header(default=None),session:Session=Depends(get_session),settings:Settings=Depends(get_settings)):
+    _require(settings.core_service_secret,authorization)
+    from .services.digital_activity import request_sync
+    try:
+        result=request_sync(session,settings,device_id);session.commit();return result
+    except (ValueError,PermissionError):
+        session.rollback();raise HTTPException(409,'Collector unavailable, paused, revoked or logging disabled') from None
+
+@app.post('/v1/digital-activity/sync-result')
+async def digital_sync_result(request:Request,authorization:str|None=Header(default=None),session:Session=Depends(get_session),settings:Settings=Depends(get_settings)):
+    row=_digital_device(session,settings,authorization)
+    from .services.digital_activity import sync_result
+    body=await request.body()
+    if len(body)>1000:raise HTTPException(413,'Sync result too large')
+    try:
+        result=sync_result(session,settings,row,json.loads(body));session.commit();return result
+    except (ValueError,TypeError,KeyError):
+        session.rollback();raise HTTPException(409,'Sync request changed or invalid') from None
 
 @app.post('/v1/digital-activity/ingest')
 async def digital_collector_ingest(request:Request,authorization:str|None=Header(default=None),session:Session=Depends(get_session),settings:Settings=Depends(get_settings)):

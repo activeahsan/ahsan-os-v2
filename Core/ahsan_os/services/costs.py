@@ -110,6 +110,7 @@ def record_openai_usage(
 
 
 def analysis_allowed(session: Session, settings: Settings, *, essential: bool) -> bool:
+    if not settings.openai_api_enabled:return False
     if _EVALUATION.get():
         with Session(_billing_bind(session)) as billing:spent=current_month_estimated_usd(billing)
     else:spent = current_month_estimated_usd(session)
@@ -126,6 +127,7 @@ def reserve_openai_usage(session: Session, settings: Settings, *, input_bound: i
     silently freed by an event rollback or worker restart. PostgreSQL serializes
     reservations across API and worker processes with a transaction advisory lock.
     """
+    if not settings.openai_api_enabled:return None
     if min(input_bound, output_bound) < 0 or tool_cost_usd < 0:
         raise ValueError('Invalid token bound')
     rates=effective_rates(settings)

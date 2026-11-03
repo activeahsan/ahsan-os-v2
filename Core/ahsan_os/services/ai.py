@@ -212,7 +212,7 @@ def degraded_interpretation(text: str) -> Interpretation:
 class AIInterpreter:
     def __init__(self, settings: Settings):
         self.settings = settings
-        self.client = OpenAI(api_key=settings.openai_api_key, timeout=20.0, max_retries=0) if settings.openai_api_key else None
+        self.client = OpenAI(api_key=settings.openai_api_key, timeout=20.0, max_retries=0) if settings.openai_api_enabled and settings.openai_api_key else None
 
     def transcribe_bytes(self, audio: bytes, filename: str = "voice.ogg", *, session: Session | None = None) -> str:
         if self.client is None:

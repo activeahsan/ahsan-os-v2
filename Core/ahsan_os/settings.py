@@ -69,6 +69,7 @@ class Settings(BaseSettings):
     telegram_web_search_enabled: bool = False
 
     openai_api_key: str = ""
+    openai_api_enabled: bool = True
     openai_model: str = "gpt-6-luna"
     telegram_semantic_notes_enabled: bool = True
     telegram_semantic_journals_enabled: bool = True
@@ -174,10 +175,11 @@ class Settings(BaseSettings):
             "SYNC_SERVICE_SECRET": self.sync_service_secret,
             "HEALTH_INGEST_SECRET": self.health_ingest_secret,
             "SHEETS_WEBHOOK_SECRET": self.sheets_webhook_secret,
-            "OPENAI_API_KEY": self.openai_api_key,
             "GOOGLE_TOKEN_ENCRYPTION_KEY": self.google_token_encryption_key,
             "WORKER_PUBLIC_KEY": self.worker_public_key,
         }
+        if self.openai_api_enabled:
+            required['OPENAI_API_KEY'] = self.openai_api_key
         if self.private_recall_enabled:
             required["PRIVATE_INDEX_ENCRYPTION_KEY"] = self.private_index_encryption_key
         if self.cloud_vault_enabled:

@@ -126,6 +126,12 @@ def run(manifest,state,config):
             '--port',str(manifest['api_port']),'--no-access-log'],
             'worker':[python,'-m','ahsan_os.worker'],
             'discord':[python,'-m','ahsan_os.discord_gateway']}
+        bridge=manifest.get('digital_bridge_path')
+        if bridge:
+            bridge=Path(bridge).resolve()
+            expected=Path(os.environ['LOCALAPPDATA'])/'AhsanOSDigitalBridge'/'bridge.py'
+            if bridge!=expected.resolve() or not bridge.is_file():raise ValueError('Unexpected digital bridge path')
+            commands['digital']=[python,str(bridge),'run']
         while not (state/'stop.request').exists():
             for role,args in commands.items():
                 if role=='worker' and not manifest.get('worker_enabled',False):continue
@@ -135,7 +141,7 @@ def run(manifest,state,config):
                 if child is not None and child.poll() is None:continue
                 if child is not None:log(state,role,'exited',child.returncode)
                 if time.monotonic()-last_start.get(role,-60)<30:continue
-                env=os.environ.copy();env.update({k:str(v) for k,v in config['worker' if role=='discord' else role].items()})
+                env=os.environ.copy();env.update({k:str(v) for k,v in config['worker' if role=='discord' else 'api' if role=='digital' else role].items()})
                 env['AHSAN_DESKTOP_STATE']=str(state)
                 if not env.get('WORKER_JOBS_NOT_BEFORE'):
                     raise ValueError('Historical queue exclusion boundary is required')
@@ -151,7 +157,7 @@ def run(manifest,state,config):
                 'worker_effective_at':manifest['worker_effective_at']}),encoding='utf-8')
             time.sleep(2)
     finally:
-        for role in ('discord','worker','api'):
+        for role in ('digital','discord','worker','api'):
             child=children.get(role)
             if child is not None and child.poll() is None:
                 child.terminate()

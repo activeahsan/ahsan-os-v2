@@ -162,5 +162,9 @@ def social_fallback(context,reason):
         topic=c['focus_candidates'][0]['topic']
         reply=f'Hey Ahsan. You last mentioned “{topic}”. Want to pick that up, or talk about something else?'
     else:reply="Hey Ahsan—what's on your mind?"
-    if reason!='disabled':reply+='\nAI replies are unavailable right now; this is a basic response.'
+    if reason=='not_configured':
+        reply+='\nPaid AI is off. For an intelligent review, open your ChatGPT conversation and use the Ahsan OS connector. Reminders and explicit controls still work here.'
+    elif reason=='provider_authentication_failed':
+        reply+='\nThe AI credential was rejected. Reminders and controls still work; use your ChatGPT conversation with Ahsan OS for analysis.'
+    elif reason!='disabled':reply+='\nAI replies are unavailable right now; this is a basic response.'
     return reply

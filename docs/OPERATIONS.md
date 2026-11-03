@@ -2,6 +2,60 @@
 
 ## Current state — November 3, 2026
 
+### Evening sync repair
+
+The digital uploader had stopped at 13:33 Karachi while ActivityWatch continued.
+It was restarted with its existing pairing, consent, cursor and encrypted buffer.
+Retained eligible intervals caught up; today's God of War evidence was observed.
+The desktop supervisor now manages its single-instance process as `digital`, using
+the installed bridge in LocalAppData. Its obsolete separate Run entry was removed;
+no notification schedule, collection policy, privacy exclusion or idle threshold changed.
+The normal minute cadence and 10–15 minute finalized-interval lag remain.
+
+The private Site now provides **Sync now** alongside **Refresh view** in Digital
+Activity. Sync requests are authenticated, owner/device-scoped, coalesced within
+60 seconds and cannot resume paused/revoked collection. The collector returns the
+request identity and actual interval boundary; an offline collector remains pending.
+A real request was acknowledged `caught_up` within the normal minute cycle.
+It cannot force an iPhone upload. Phone data still needs the owner's existing flow.
+
+The configured OpenAI key returned 401/invalid_api_key on a nonbillable model
+access check; the application allowance was not exhausted. The owner declined
+further API spending. API/worker now have OPENAI_API_ENABLED=false and an empty
+OPENAI_API_KEY. Provider construction and usage reservations fail closed in that
+mode. The $5 safety ceiling and model choice remain unchanged for any later
+explicit reauthorization. Discord reminders and deterministic controls remain;
+intelligent conversations/reviews use the existing owner-private ChatGPT connector.
+Voice transcription and free-form Discord AI interpretation are not restored by
+this change. Do not pretend a Plus subscription is an API credential or reuse
+ChatGPT browser cookies. Official subscription-based inference requires separate
+eligible client registration and consent; this private app's eligibility is unverified.
+
+The local encrypted vault was using 261567084 of 262144000 bytes. Its bounded
+desktop quota is now 1073741824 bytes after verifying disk headroom. No documents,
+revisions, keys or historical queue items were deleted or retried. Only the obsolete
+quota alarm was marked configured with sync_verified=false; its historical last
+success was not advanced. This is capacity repair, not proof of external sync.
+
+Retired Telegram/Windows-writer/Obsidian connection receipts remain in the database,
+but the dashboard separates them from active services. Apple Health/PulsHealth
+last succeeded October 29; fresh phone delivery is pending. Google Calendar/Sheets
+require owner authorization. Their configured callback already uses the desktop
+HTTPS origin. Reconnect through Connections; if Google rejects the callback, register
+that exact URI in the existing OAuth client, without expanding scopes.
+
+Focused provider-denied checks: 51 passed, one PostgreSQL-specific case skipped.
+Frontend TypeScript and production build passed. Core restart and authenticated
+public finance/journal/notification reads passed; two blocked historical intakes,
+canonical event/XP/vault counts and migration 0014 stayed unchanged. Private Site
+publication succeeded at version 36, environment revision 4; source commit
+7a183f6068f580c9760169b25971f6c041d8b9f1. Phone acceptance remains separate.
+
+Rollback configuration/source copies are protected under production/
+before-sync-repair-20261103. Stop the host before restoring config/manifest/bridge;
+preserve the current database and all receipts. Do not replay old queues, start a
+second worker, or re-enable paid API use without the owner's explicit choice.
+
 The owner moved project storage to F:\Ahsan OS (NTFS, separate physical disk from
 C:). Active source is F:\Ahsan OS\Repository. Protected runtime is
 F:\Ahsan OS\Private\DesktopHost\production; PostgreSQL binaries are under
