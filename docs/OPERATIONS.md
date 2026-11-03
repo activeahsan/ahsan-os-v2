@@ -2,6 +2,58 @@
 
 ## Current state — November 3, 2026
 
+### HealthySync receiver
+
+HealthySync (App Store app 6776575569, Yash Garg) replaces the paid full-history
+PulsHealth route without a second health backend. Configure its Custom backend
+to the desktop HTTPS base address, NOT hosted storage. Its native request path is
+POST /api/apple-health/sync, schema 1/2; contract inspected in megabyte0x/healthykit
+backend/schemas.py and HealthSync/Services/APIClient.swift on November 3.
+GET /api/apple-health/status is a non-mutating, health-token-only readiness check.
+
+connect_healthysync.py --manifest <host.json> --prepare-only creates/reuses a
+separate HEALTHYSYNC_INGEST_SECRET in encrypted API/worker configuration. It keeps
+the old encrypted config in before-healthysync-runtime-config.bin. Restart the
+desktop host after first preparation. Without --prepare-only it opens a local
+masked field and token-only QR; never send that screen/QR to chat. QR display uses
+optional qrcode/Pillow packages; Tk's copy button remains usable without them.
+The new token cannot access Core reads, connector writes, finance or journals.
+First valid upload pins its device; another device requires a reviewed pairing.
+
+The receiver stores health values through existing Events/Metrics and HealthObservation
+services, with encrypted daily rollups and content-free retry/deletion receipts.
+No migration, second ledger, model call or notification-policy change is required.
+22 existing quantity types, source-separated sleep stages and numerical workout
+summaries are supported. GPS, waveforms, clinical/reproductive types and arbitrary
+source metadata are excluded, counted as ignored_by_policy rather than archived.
+This is not a full raw Apple Health archive. Expand data scope only by owner choice.
+
+Use Daily summaries for historical backfill. Cumulative metrics such as steps need
+HealthKit daily statistics: overlapping raw phone/watch samples are never summed
+into an authoritative total. Raw changes after a snapshot leave it unchanged and
+increment awaiting_snapshot until a fresh daily summary. Deletion invalidates an
+affected quantity rollup until refreshed, not a guessed subtraction or zero.
+Sleep UUIDs share the existing deduplication path; workout summaries are recomputed
+from encrypted, minimal records. Older exports cannot overwrite newer receipts.
+Missing energy/distance and unavailable phone evidence remain unknown.
+
+Run verify_healthysync.py <host.json> for public authenticated status/scope checks.
+It writes no synthetic production measurements. Device acceptance still requires
+the owner to install HealthySync, select Custom backend BEFORE granting Health
+access/starting sync, enter the locally shown token and run Sync last 24 hours.
+Do not claim actual phone delivery from server readiness. Backfill may need the
+phone unlocked/app open, and iOS background timing is not guaranteed.
+The initial receiver release passed 27 provider-denied tests across the new
+adapter, old PulsHealth path, morning context, reports, no-paid-AI mode and manual
+activity sync. HTTPS readiness and health-token isolation passed after restart;
+finance/journal/notification reads still returned 200. Existing event/XP/vault
+counts and both retained blocked items remained unchanged. No real phone upload
+had yet occurred at this handoff; server readiness is not phone acceptance.
+
+Rollback: disable/remove only HEALTHYSYNC_INGEST_SECRET in API/worker config and
+restart; keep all canonical records and existing healthy services. Revert the
+additive source routes if needed, not the database. Never replay historic queues.
+
 ### Evening sync repair
 
 The digital uploader had stopped at 13:33 Karachi while ActivityWatch continued.

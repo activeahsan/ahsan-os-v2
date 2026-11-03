@@ -486,6 +486,33 @@ async def pulshealth_batch_ingest(
     return result
 
 
+@app.get('/api/apple-health/status')
+def healthysync_status(authorization:str|None=Header(default=None),settings:Settings=Depends(get_settings)):
+    _require(settings.healthysync_ingest_secret,authorization)
+    from .services.healthysync import TYPES
+    return {'receiver':'ahsan-os-core','ready':True,'schema_versions':[1,2],
+        'supported_quantity_types':sorted(TYPES),'sleep':True,'workouts':True,
+        'raw_waveforms_routes_and_sensitive_metadata':False,
+        'cumulative_totals_require_healthkit_daily_statistics':True}
+
+@app.post('/api/apple-health/sync')
+async def healthysync_ingest(request:Request,authorization:str|None=Header(default=None),
+    x_device_id:str|None=Header(default=None,alias='X-Device-Id'),
+    session:Session=Depends(get_session),settings:Settings=Depends(get_settings)):
+    _require(settings.healthysync_ingest_secret,authorization)
+    from .services.healthysync import ingest
+    body=bytearray()
+    async for chunk in request.stream():
+        body.extend(chunk)
+        if len(body)>8*1024*1024:raise HTTPException(413,'Health batch too large')
+    try:
+        result=ingest(session,settings,json.loads(body),x_device_id);session.commit();return result
+    except PermissionError:
+        session.rollback();raise HTTPException(403,'Device not paired or health ingestion disabled') from None
+    except (ValueError,TypeError,KeyError):
+        session.rollback();raise HTTPException(409,'Invalid, conflicting or unsupported health batch; no partial save') from None
+
+
 @app.post("/v1/ingest/sheets-correction")
 async def sheets_correction(
     request: Request,

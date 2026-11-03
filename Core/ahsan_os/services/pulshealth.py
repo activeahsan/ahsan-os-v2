@@ -778,15 +778,19 @@ def _metric_hash(candidate: CandidateMetric) -> str:
     return sha256(json.dumps(content, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
-def _upsert_current_metric(session: Session, event: Event, candidate: CandidateMetric) -> None:
+def _upsert_current_metric(session: Session, event: Event, candidate: CandidateMetric, *, source: str = 'pulshealth') -> None:
     if candidate.provenance:
         fingerprint = sha256((_metric_hash(candidate) + json.dumps(candidate.provenance, sort_keys=True)).encode()).hexdigest()
+        if source=='apple_health':
+            # A later approved device snapshot may return to an earlier value.
+            # Preserve that revision rather than colliding with its old hash.
+            fingerprint=sha256((fingerprint+event.event_id).encode()).hexdigest()
         exists = session.scalar(select(Metric.metric_id).join(Event, Event.event_id == Metric.event_id).where(
             Event.user_id == event.user_id, Metric.payload_hash == fingerprint))
         if not exists:
             session.add(Metric(event_id=event.event_id, metric_name=candidate.name,
                 value_number=Decimal(str(candidate.value_number)) if candidate.value_number is not None else None,
-                value_text=candidate.value_text, unit=candidate.unit, source='pulshealth',
+                value_text=candidate.value_text, unit=candidate.unit, source=source,
                 time_start_utc=candidate.start, time_end_utc=candidate.end,
                 operational_date=candidate.operational_date, confidence=Decimal('1'),
                 payload_hash=fingerprint, provenance=candidate.provenance))
@@ -796,7 +800,7 @@ def _upsert_current_metric(session: Session, event: Event, candidate: CandidateM
         .where(
             Event.user_id == event.user_id,
             Metric.metric_name == candidate.name,
-            Metric.source == "pulshealth",
+            Metric.source == source,
             Metric.operational_date == candidate.operational_date,
         )
         .order_by(Metric.created_at.desc())
@@ -875,7 +879,7 @@ def _upsert_current_metric(session: Session, event: Event, candidate: CandidateM
                 value_number=Decimal(str(final.value_number)) if final.value_number is not None else None,
                 value_text=final.value_text,
                 unit=final.unit,
-                source="pulshealth",
+                source=source,
                 time_start_utc=final.start,
                 time_end_utc=final.end,
                 operational_date=final.operational_date,

@@ -111,6 +111,7 @@ class Settings(BaseSettings):
     conversation_legacy_service_secrets: list[str] = Field(default_factory=list)
     sync_service_secret: str = ""
     health_ingest_secret: str = ""
+    healthysync_ingest_secret: str = ""
     pulshealth_user_id: str = "5ea4d000-0000-4000-8000-000000000001"
     sheets_webhook_secret: str = ""
     worker_public_key: str = ""
