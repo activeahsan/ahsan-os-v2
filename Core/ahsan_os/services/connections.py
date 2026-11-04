@@ -10,6 +10,11 @@ from ..operational_time import ensure_aware
 def effective_connection_status(row, now=None):
     if row.manual_intervention_required or row.status in ('requires_authorization','error','offline'):
         return row.status
+    check=(row.details or {}).get('access_checked_at')
+    if row.integration=='google_drive' and check:
+        from datetime import datetime
+        if row.details.get('access_readable') and ((now or utc_now())-ensure_aware(datetime.fromisoformat(check))).total_seconds()<86400:
+            return 'connected'
     if row.last_success_at is None:
         return 'configured' if row.status!='unknown' else 'unknown'
     age=((now or utc_now())-ensure_aware(row.last_success_at)).total_seconds()

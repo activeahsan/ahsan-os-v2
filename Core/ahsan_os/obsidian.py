@@ -97,7 +97,9 @@ def _event_line(event: dict[str, Any]) -> str:
         rendered = f"{value:g}" if isinstance(value, float) else str(value)
         unit = str(metric.get("unit", "")).strip()
         suffix = f" {unit}" if unit and unit != "iso8601" else ""
-        lines.append(f"  - **{name}:** `{rendered}{suffix}`")
+        measurement_day=metric.get('measurement_date')
+        dated=f" · measured {measurement_day}" if measurement_day else ''
+        lines.append(f"  - **{name}:** `{rendered}{suffix}`{dated}")
     lines.append(f"  - Source: {event.get('source')} · Confidence: {confidence}")
     return "\n".join(lines)
 

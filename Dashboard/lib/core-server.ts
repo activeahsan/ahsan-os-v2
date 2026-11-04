@@ -2,6 +2,7 @@ import {routineSchema,healthStatusSchema,xpPreviewSchema,xpRepairResult} from '.
 import {env} from 'cloudflare:workers';
 import {safeConnectorFailure} from './chatgpt-workspace';
 import {z} from 'zod';
+import {fetchCoreRead} from './core-read-fetch';
 import {getChatGPTUser} from '@/app/chatgpt-auth';
 import {assistantOutput,commandOutput,eventPageSchema,gamificationSchema,historySchema,pulseOutput,reportSchema,revisionSchema,viewSchemas} from './contracts';
 export const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
@@ -35,7 +36,7 @@ export async function proxyCore(path:string,init:RequestInit={}){
   const origin=env.AHSAN_CORE_URL?.replace(/\/$/,'');
   if(!origin||!env.AHSAN_CORE_SERVICE_SECRET)return json({error:'Core is not configured.',code:'core_not_configured'},503);
   try{
-    const response=await fetch(`${origin}${path}`,{...init,headers:{'Content-Type':'application/json',Authorization:`Bearer ${env.AHSAN_CORE_SERVICE_SECRET}`},signal:AbortSignal.timeout(path==='/v1/assistant/query'?45000:15000),cache:'no-store'});
+    const response=await fetchCoreRead(`${origin}${path}`,{...init,headers:{'Content-Type':'application/json',Authorization:`Bearer ${env.AHSAN_CORE_SERVICE_SECRET}`},cache:'no-store'});
     if(!response.ok){
       if(path.startsWith('/v1/chatgpt/')){
         const body=await response.json().catch(()=>null) as {detail?:unknown}|null;

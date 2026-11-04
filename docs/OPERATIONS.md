@@ -2,6 +2,94 @@
 
 ## Current state — November 3, 2026
 
+### Dashboard feedback release — November 4
+
+Build dashboard-feedback-v1-20261104 is live on desktop Core. Private Site source
+afa28ef1f47eec024d46d11b9b341bf3ee6c44a4 published successfully, deployment
+appgdep_6aeb1f79f06c819198b6df080d14cb33; same audience, MCP and environment
+revision 4. Rollback source is production/before-dashboard-feedback-20261104/source.tar.
+Revert source and restart normally if necessary; preserve current data, generated
+note revisions, delivery receipts, credentials and activation boundary. No migration.
+
+Findings/fixes tied to the owner's nine comments:
+- Commitments actions now have matching button styles, 12px spacing and responsive
+  wrapping; widgets align to content rather than stretching entire rows.
+- HealthySync was receiving historical steps through November 3, but no November 4
+  daily step total had arrived at verification. The owner reported 737 on Apple
+  Health; that debug comparison was NOT inserted as synthetic device evidence.
+  The phone's retained queue fell from 220/219 to 199 to 187. Its old network
+  warning does not establish a current outage; the owner said it was repaired.
+  Latest uploads continued. Leave unknowns unknown until a daily total arrives.
+- The chart's option identity omitted its device partition even though grouping
+  included it. Fixed exact keys/points. Equivalent daily Apple Health quantities
+  (steps, energy, walking/running distance, flights) now have a current+historical
+  display line for matching units, preferring current apple_health on overlapping
+  days, never summing exporters. Sleep/devices and incompatible units remain split.
+  Original source IDs, partitions, revisions and historical values are preserved;
+  legacy exporter names are presentation history, not live integration failures.
+- Core baselines now separate partitions too. Trends preserve a last successful
+  snapshot on refresh failure. Hosted logs showed 15-second upstream timeouts on
+  read routes; current loopback reads were tens of milliseconds. Added one bounded
+  retry for GETs only, never connector POST reads/approvals/writes. This is
+  resilience, not proof every Funnel/network interruption is permanently fixed.
+- HealthySync ingestion performed synchronous SQL/encryption on the async request
+  loop. Large backfills could block unrelated dashboard/status requests. The
+  transaction now runs in the threadpool; a concurrency test proves /healthz
+  remains responsive while ingestion waits. Existing atomicity/idempotency remain.
+  Content-free processing_ms is retained in HealthySync connection diagnostics.
+- HealthySync did not queue the existing Sheets/notebook projections. Added
+  idempotent projection delivery for actual candidates only. Multi-day export
+  projection now resolves Metric dates, not only the export Event date; Sheets
+  dedup fallback also binds day. Eleven current source events had missing paths:
+  all 33 new jobs completed; latest independent Sheets readback found 87 HealthySync rows,
+  including November 4. No old job was replayed or retried.
+- Generated notebook metrics now label their actual measurement dates. The
+  explicit --date-labels helper queues versioned generated-section repairs for
+  current HealthySync evidence, without rewriting originals or ordinary prose.
+  Online receipt and named-device acknowledgement remain separate. Latest notebook
+  acknowledgement was cursor 1220 against server cursor 1332; local Obsidian
+  download is not yet verified caught up. Do not equate projection with device receipt.
+- Calendar defaults to active records, newest creation first. Completed/cancelled
+  items are collapsed and retained, with historical evidence/control access.
+- Daily XP labels now explain Completed work, Results achieved, Exercise &
+  recovery, and Reflection. Bars replace opaque gauges. Lifetime XP shows level,
+  rank and next milestones. Existing ledger/caps/awards are unchanged. The personal
+  E/D/C/B/A/S milestones are custom levels 1/10/25/50/75/100, NOT canonical Solo
+  Leveling rules. Level still equals 1+floor(lifetime XP/100). No penalties,
+  duplicate XP, purchases or spending rewards. Sources inspected:
+  https://guide.netmarble.com/sololv/83 and
+  https://doc.sololeveling.space/user-guide/score . Licensed games use differing
+  systems; their currency/collection/random-box mechanics were not imported.
+- Coach/Insights had zero saved AnalysisRun/Insight/Regime records; emptiness did
+  not establish no patterns. A read-only evidence brief now exposes up to 12
+  exact-source/unit/device comparisons of latest two observed days with evidence,
+  gaps and approved review references. These are facts, not statistical patterns,
+  diagnoses or causes. Circumstances explain their purpose; owner approval still
+  gates canonical changes. No paid model or unattended ChatGPT automation enabled.
+- Google Drive and Sheets passed real read checks. Drive's stale badge reflected
+  the old backup-upload timestamp. New owner-authenticated Check access performs
+  provider reads, retains separate access_checked_at/readable metadata and keeps
+  last_success_at unchanged. Current status is connected; this is not a new backup.
+
+Validation: 103 provider-denied Python tests passed, 3 PostgreSQL-specific cases
+skipped; 14 chart/rank/read-retry tests, 16 link contracts, 76 connector mappings,
+TypeScript and production build passed. An initial command referenced a nonexistent
+test filename and ran no tests; the corrected consolidated suite above passed.
+Public and loopback authenticated reads passed after normal scheduled-task restart;
+anonymous requests remained 401, both historical blocked intakes stayed blocked,
+XP entries stayed 22, and migration stayed 0014. New Events are real phone uploads;
+new vault versions are approved generated projections/date labels, not fake journals.
+Calendar/pulse connector approval regressions passed in isolation; no synthetic
+personal commitments/ratings/calendar events were created live to demonstrate them.
+Browser QA failed to initialize its runtime (kernel-assets path missing); do not
+claim visual acceptance. The owner should review the published layout.
+
+Remaining: today's step snapshot/phone queue completion, natural scheduled reminder
+and real Assistant-to-device acceptance. HealthySync's public APIClient uses a
+20-second timeout and sequential durable batches; the desktop cannot remotely
+force the iPhone queue to drain or read HealthKit. Do not clear its queue, fabricate
+totals, reinstall the app, weaken privacy or expand health collection as a shortcut.
+
 ### Notification delivery repair — November 4
 
 Current Core build: notification-delivery-v1-20261104. Bot API reads verified

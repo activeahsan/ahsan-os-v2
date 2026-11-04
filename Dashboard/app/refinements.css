@@ -1,4 +1,17 @@
 /* Focused Distinctive Web Experience pass: hierarchy, stable slots, touch targets. */
+.cc-commitment-actions{display:flex;flex-wrap:wrap;gap:12px;margin:16px 0 10px;align-items:center}
+.cc-commitment-actions .cc-button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 16px;line-height:1.4;text-align:center}
+[data-widget="commitments"] .cc-empty{min-height:0;padding:20px 0;text-align:left;align-items:flex-start}
+.cc-widget-grid{align-items:start}
+.cc-xp-bars{display:grid;gap:16px;margin:20px 0}
+.cc-xp-bars progress,.cc-lifetime progress{width:100%;height:10px;accent-color:var(--cc-accent)}
+.cc-rank-badge{display:inline-flex;padding:8px 12px;border:1px solid var(--cc-accent);border-radius:8px;font-weight:750;letter-spacing:.08em;color:var(--cc-accent)}
+.cc-history-disclosure{margin:20px 0;border-top:1px solid var(--cc-line);padding-top:16px}
+.cc-history-disclosure>summary{min-height:44px;line-height:28px;padding:8px 0;font-weight:650}
+.cc-compact-empty{margin:16px 0;color:var(--cc-muted)}
+.cc-evidence-fact{padding:16px;border:1px solid var(--cc-line);border-radius:12px;background:var(--cc-soft);min-width:0}
+.cc-evidence-fact p,.cc-evidence-fact small{overflow-wrap:anywhere}
+@media(max-width:650px){.cc-commitment-actions .cc-button{flex:1 1 180px}.cc-evidence-fact{padding:12px}}
 .cc-widget{display:flex;flex-direction:column}
 .cc-widget>header{flex-shrink:0}
 .cc-widget-body{min-height:0;flex:1;overflow:visible}

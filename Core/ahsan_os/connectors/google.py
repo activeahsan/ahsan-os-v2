@@ -628,7 +628,8 @@ def append_event_to_sheet(session: Session, settings: Settings, event) -> None:
         parent=session.get(Event,root.supersedes_event_id)
         if parent is None or parent.user_id!=event.user_id:break
         root=parent
-    records=[r for r in resolve_metrics(session,event.user_id,root.operational_date,root.operational_date)
+    days=list(session.scalars(select(Metric.operational_date).where(Metric.event_id==root.event_id))) or [root.operational_date]
+    records=[r for r in resolve_metrics(session,event.user_id,min(days),max(days))
         if r["original_event_id"]==root.event_id and r["is_current"]]
     metadata=service.spreadsheets().get(spreadsheetId=settings.google_sheet_id,fields="sheets.properties").execute()
     titles={s["properties"]["title"] for s in metadata.get("sheets",[])}
@@ -652,7 +653,7 @@ def append_event_to_sheet(session: Session, settings: Settings, event) -> None:
                  event.created_at.isoformat(),r["confidence"],utc_now().isoformat(),r["event_id"],r["metric_id"]]
             index=next((i for i,v in enumerate(existing_rows) if len(v)>10 and str(v[10])==r["metric_id"]),None)
             if index is None:
-                index=next((i for i,v in enumerate(existing_rows) if len(v)>9 and str(v[9])==root.event_id and len(v)>1 and str(v[1]) in (r["name"],r["original_name"])),None)
+                index=next((i for i,v in enumerate(existing_rows) if len(v)>9 and str(v[0])==r['date'] and str(v[9])==root.event_id and str(v[1]) in (r["name"],r["original_name"])),None)
             if index is None:pending.append(row)
             else:updates.append({'range':f"'{tab}'!A{index+2}:K{index+2}",'values':[[literal(v) for v in row]]})
         # One atomic values request per tab instead of a request per metric.

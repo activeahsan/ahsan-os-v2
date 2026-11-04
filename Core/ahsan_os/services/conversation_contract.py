@@ -5,7 +5,7 @@ from functools import wraps
 import re
 
 CONTRACT_VERSION = 3
-BUILD = 'notification-delivery-v1-20261104'
+BUILD = 'dashboard-feedback-v1-20261104'
 
 
 def runtime_status(settings):

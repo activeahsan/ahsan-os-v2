@@ -91,7 +91,7 @@ def commitment_records(session: Session, settings: Settings, *, active_only: boo
     query = select(Commitment).join(Event, Commitment.event_id == Event.event_id).where(Event.user_id == settings.user_id,Commitment.archived_at.is_(None))
     if active_only:
         query = query.where(Commitment.status.in_(["proposed", "confirmed", "in_progress"]))
-    rows = list(session.scalars(query.order_by(Commitment.scheduled_start_utc).limit(100)))
+    rows = list(session.scalars(query.order_by(Event.created_at.desc(),Commitment.commitment_id.desc()).limit(100)))
     links = {r.commitment_id: r for r in session.scalars(select(CalendarLink).where(CalendarLink.commitment_id.in_([c.commitment_id for c in rows])))} if rows else {}
     import base64
     result = []
@@ -103,7 +103,7 @@ def commitment_records(session: Session, settings: Settings, *, active_only: boo
                        "scheduled_start": ensure_aware(row.scheduled_start_utc).isoformat() if row.scheduled_start_utc else None,
                        "end": ensure_aware(row.scheduled_end_utc).isoformat() if row.scheduled_end_utc else None,
                        "event_id": row.event_id, "evidence_event_id": row.evidence_event_id,
-                       "revision":row.revision,
+                       "revision":row.revision, "created_at": ensure_aware(row.created_at).isoformat(),
                        "overdue": bool((row.scheduled_end_utc or row.scheduled_start_utc) and ensure_aware(row.scheduled_end_utc or row.scheduled_start_utc)<datetime.now(timezone.utc) and row.status in ('proposed','confirmed','in_progress')),
                        "calendar_url": f"https://calendar.google.com/calendar/event?eid={eid}" if eid else None})
     return result
@@ -165,11 +165,11 @@ def trends(session: Session, settings: Settings, days: int = 30) -> dict:
     grouped = defaultdict(list)
     for point in records:
         if point["is_current"] and isinstance(point["value"], (int, float)):
-            grouped[(point["name"], point["measurement_source"], point["unit"])].append(point)
-    for (name, source, unit), points in grouped.items():
+            grouped[(point["name"], point["measurement_source"], point["unit"], point.get('source_partition'))].append(point)
+    for (name, source, unit, partition), points in grouped.items():
         previous = [p for p in points if p["date"] != end.isoformat()]
         # No regime-blind percentage claims: expose a descriptive median only.
-        baselines.append({"name": name, "source": source, "unit": unit,
+        baselines.append({"name": name, "source": source, "unit": unit, "source_partition":partition,
                           "median": median([p["value"] for p in previous]) if previous else None,
                           "observed_days": len({p["date"] for p in points}), "expected_days": days,
                           "comparison_valid": False, "reason": "Descriptive window; comparability is not established."})

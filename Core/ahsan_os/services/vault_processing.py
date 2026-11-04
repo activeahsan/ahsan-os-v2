@@ -120,8 +120,12 @@ def materialize_job(session,settings,job):
         raise VaultError('event_missing',404)
     metrics = session.scalars(select(Metric).where(Metric.event_id == event.event_id))
     payload = dict(event.payload or {})
-    payload['metrics'] = [{'name':m.metric_name,'value':float(m.value_number) if m.value_number is not None else m.value_text,'unit':m.unit} for m in metrics]
-    return materialize(session,settings,'event:'+event.event_id,event_sections({
+    payload['metrics'] = [{'name':m.metric_name,'value':float(m.value_number) if m.value_number is not None else m.value_text,'unit':m.unit,'measurement_date':m.operational_date.isoformat()} for m in metrics]
+    source_key='event:'+event.event_id
+    if job.job_type=='health_date_labels':
+        if event.source!='healthysync':raise VaultError('delivery_owner_mismatch')
+        source_key='health-date-labels:'+event.event_id
+    return materialize(session,settings,source_key,event_sections({
         'event_id':event.event_id,'event_type':event.event_type,'operational_date':event.operational_date.isoformat(),
         'source':event.source,'payload':payload,'confidence':float(event.confidence)}))
 

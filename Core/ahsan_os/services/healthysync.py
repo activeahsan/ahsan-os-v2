@@ -250,6 +250,14 @@ def ingest(session,s,raw,device_header):
     for candidate in candidates:
         _upsert_current_metric(session,event,replace(candidate,provenance={**candidate.provenance,'transport':'healthysync'}),source='apple_health')
     bind_observation_evidence(session,s,event,candidates)
+    # Reuse the existing idempotent projections; ingestion alone is not a
+    # successful Sheets/notebook delivery. Historical blocked jobs stay untouched.
+    if candidates:
+        from .event_store import queue_projection
+        for target in ('dashboard','sheets','obsidian'):
+            queue_projection(session,event_id=event.event_id,user_id=s.user_id,target=target,
+                job_type='event_projection',payload={'event_id':event.event_id},
+                dedupe_key=f'event:{event.event_id}:{target}')
     new_state(session,s,'batch',batch_key,{'fingerprint':fingerprint,'result':result})
     old=session.get(ConnectionStatus,'apple_health')
     prior_names=(old.details or {}).get('metrics_received',[]) if old else []

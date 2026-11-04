@@ -333,6 +333,35 @@ def authorize_google(authorization: str | None = Header(default=None),
     return {"authorization_url": url}
 
 
+@app.post('/v1/connections/google/check')
+def check_google_access(authorization:str|None=Header(default=None),session: Session=Depends(get_session),settings: Settings=Depends(get_settings)):
+    _require(settings.core_service_secret,authorization)
+    from .connectors.google import google_credentials
+    from googleapiclient.discovery import build
+    from .models import ConnectionStatus,utc_now
+    results={}
+    credentials=google_credentials(session,settings)
+    for name in ('google_drive','google_sheets'):
+        try:
+            if name=='google_drive':build('drive','v3',credentials=credentials,cache_discovery=False).files().list(pageSize=1,fields='files(id)').execute()
+            else:build('sheets','v4',credentials=credentials,cache_discovery=False).spreadsheets().get(spreadsheetId=settings.google_sheet_id,fields='spreadsheetId').execute()
+            row=session.get(ConnectionStatus,name)
+            if row:
+                row.details={**(row.details or {}),'access_checked_at':utc_now().isoformat(),'access_readable':True}
+                if row.failure_category in (None,'google_access_check_failed') and not row.manual_intervention_required:
+                    row.status='connected';row.failure_category=None
+            results[name]='readable'
+        except Exception:
+            results[name]='check_failed'
+            row=session.get(ConnectionStatus,name)
+            if row:
+                row.details={**(row.details or {}),'access_checked_at':utc_now().isoformat(),'access_readable':False}
+                if not row.manual_intervention_required:
+                    row.status='error';row.failure_category='google_access_check_failed'
+    session.commit()
+    return {'results':results,'notice':'Read access only; last backup upload and projection receipts are unchanged.'}
+
+
 @app.get("/v1/privacy/export")
 def export_records(date_from: date, date_to: date, format: str = Query(default="json", pattern="^(json|csv)$"),
                    authorization: str | None = Header(default=None), session: Session = Depends(get_session),
@@ -506,7 +535,18 @@ async def healthysync_ingest(request:Request,authorization:str|None=Header(defau
         body.extend(chunk)
         if len(body)>8*1024*1024:raise HTTPException(413,'Health batch too large')
     try:
-        result=ingest(session,settings,json.loads(body),x_device_id);session.commit();return result
+        from starlette.concurrency import run_in_threadpool
+        def persist():
+            import time
+            started=time.monotonic()
+            result=ingest(session,settings,json.loads(body),x_device_id)
+            row=session.get(ConnectionStatus,'healthysync')
+            if row:row.details={**(row.details or {}),'processing_ms':round((time.monotonic()-started)*1000)}
+            session.commit()
+            return result
+        # Large retained backfills perform synchronous SQL/encryption. Do not
+        # block the API event loop (dashboard/phone health checks) while they run.
+        return await run_in_threadpool(persist)
     except PermissionError:
         session.rollback();raise HTTPException(403,'Device not paired or health ingestion disabled') from None
     except (ValueError,TypeError,KeyError):
@@ -1444,6 +1484,7 @@ def _dashboard_view(session: Session, settings: Settings, view: str) -> dict[str
         commitments = list(session.scalars(select(Commitment).order_by(Commitment.scheduled_start_utc).limit(100)))
         return {"commitments": [{"id": c.commitment_id, "title": c.title, "status": c.status, "start": c.scheduled_start_utc.isoformat() if c.scheduled_start_utc else None, "end": c.scheduled_end_utc.isoformat() if c.scheduled_end_utc else None} for c in commitments]}
     if view == "insights":
+        from .services.dashboard_brief import evidence_brief
         rows = dashboard_projection.owned_insights(session, settings)
         analyses = list(
             session.scalars(
@@ -1456,8 +1497,10 @@ def _dashboard_view(session: Session, settings: Settings, view: str) -> dict[str
         return {
             "insights": [{"id": i.insight_id, "hypothesis": i.hypothesis, "supporting_event_ids": i.supporting_event_ids, "counterevidence_event_ids": i.counterevidence_event_ids, "confidence": float(i.confidence), "matched_days": i.matched_days, "missing_data_coverage": float(i.missing_data_coverage), "status": i.status} for i in rows],
             "analyses": [serialize_analysis(session, item) for item in analyses],
+            "evidence_brief":evidence_brief(session,settings),
         }
     if view == "coach":
+        from .services.dashboard_brief import evidence_brief
         reports = list(
             session.scalars(
                 select(ReportPeriod)
@@ -1497,6 +1540,7 @@ def _dashboard_view(session: Session, settings: Settings, view: str) -> dict[str
                 for item in regimes
             ],
             "analyses": [serialize_analysis(session, item) for item in analyses],
+            "evidence_brief":evidence_brief(session,settings),
             "context_load": context_load_for_date(session, settings, today),
         }
     if view == "history":
