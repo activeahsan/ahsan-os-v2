@@ -34,6 +34,15 @@ def verify(manifest_path):
                 response=client.post(base+'/v1/chatgpt/read',headers=headers,json={'name':name,'arguments':args})
                 reads[name]=response.status_code
             result[label]['read_statuses']=reads
+            today=client.get(base+'/v1/dashboard/today',headers=headers);today.raise_for_status()
+            links=today.json()
+            if not links.get('assistant_url','').startswith('https://chatgpt.com/'):
+                raise RuntimeError('Assistant destination unavailable')
+            if links.get('notification_channel')!=settings['NOTIFICATION_CHANNEL']:
+                raise RuntimeError('Dashboard notification channel mismatch')
+            if links['notification_channel']=='discord' and not (links.get('notification_url') or '').startswith('https://discord.com/channels/'):
+                raise RuntimeError('Discord reminders link unavailable')
+            result[label]['communication_links_verified']=True
     engine=create_engine(settings['DATABASE_URL'],hide_parameters=True)
     try:
         with engine.connect() as conn,conn.begin():

@@ -114,6 +114,23 @@ def test_uncertain_partial_delivery_preserves_receipts(discord_cfg,monkeypatch):
     assert error.value.receipts==[456789012345678901]
 
 
+@pytest.mark.parametrize('text',['@everyone <@999> <@&888> reminder', 'x'*1900, 'x'*4096])
+def test_routine_guild_mentions_only_verified_owner_once(discord_cfg,monkeypatch,text):
+    discord_cfg.discord_guild_id='987654321012345678'
+    calls=[]
+    async def fake(s,method,path,payload):
+        calls.append(payload);return {'id':'456789012345678901'}
+    monkeypatch.setattr(delivery,'api',fake)
+    receipts=asyncio.run(delivery.send_message(discord_cfg,discord_cfg.telegram_allowed_user_id,text,routine=True))
+    assert len(calls)==len(receipts)==1
+    payload=calls[0]
+    assert payload['allowed_mentions']=={'parse':[], 'users':[discord_cfg.discord_owner_id], 'replied_user':False}
+    assert payload['content'].startswith('<@'+discord_cfg.discord_owner_id+'>')
+    assert not payload['flags']&4096
+    assert len(payload['content'].encode('utf-16-le'))//2<=2000
+    if payload.get('embeds'):assert payload['embeds'][0]['description']==text
+
+
 def test_voice_reference_cannot_download_other_channel(discord_cfg):
     with pytest.raises(ValueError):asyncio.run(delivery.download_voice(discord_cfg,'discord:999:111:222'))
 

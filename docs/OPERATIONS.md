@@ -2,6 +2,92 @@
 
 ## Current state — November 3, 2026
 
+### Notification delivery repair — November 4
+
+Current Core build: notification-delivery-v1-20261104. Bot API reads verified
+the pinned owner/private destination and recent routine messages with no owner
+mention. The old send path used allowed_mentions.parse=[] on every message.
+This prevented targeted pings; it did not prove which phone/account setting
+was responsible for each missed alert. Discord/iOS settings remain separate.
+
+Routine guild reminders now prefix only the pinned owner mention and explicitly
+allow only that user. Everyone/role/other-user mentions remain disabled, as do
+reply-author pings. Normal conversational replies remain non-pinging. Longer
+routine text stays exact inside one embed with the owner mention in content;
+there is still one physical message per reserved routine envelope. No silent
+notification flag is set. Canonical scheduling, quiet hours, completion controls,
+uncertain-result handling, daily cap and prayer settings were not changed.
+
+The owner closed desktop Discord and locked the iPhone for one coordinated,
+non-sensitive test. Discord accepted it; an independent message read verified
+the exact owner mention, correct private destination and no suppression flag.
+The owner explicitly confirmed receiving the phone alert. The protected local
+phone-acceptance-20261104.json records those separate stages. The test creates
+no canonical events, XP, check-ins, journals or transactions. Its helper claims
+an exclusive attempt file before sending and refuses a repeat/uncertain resend.
+This validates this phone/configuration once, not guaranteed future OS delivery
+or every natural scheduled workflow/button. Discord desktop activity and phone
+notification/Focus settings may still affect delivery. Do not weaken settings
+across unrelated servers or use private user-token APIs to bypass them.
+
+Today showed zero commitments because Core really had zero active commitments,
+not because the frontend lost them. The conversation buttons now open the
+approved ChatGPT conversation/home; a separate reminders link is derived from
+the configured provider/destination. Added assistant_url, notification_channel
+and nullable notification_url fields are additive; legacy telegram_url remains
+for older clients only. Missing optional ratings no longer claim an unanswered
+check-in. Obsolete channel wording was corrected in Today, calendar, circumstance,
+prayer, help, recall and privacy text without deleting legacy data/code. Activity
+already distinguishes Sync now, Refresh view and phone imports; its existing
+freshness/lag limitations were not hidden or rewritten as fresh data.
+
+Validation: 89 provider-denied Python checks passed, 3 existing PostgreSQL-only
+cases skipped; 16 website link/source-contract checks, 76 connector mappings,
+TypeScript and production build passed. Public and loopback authenticated reads
+passed after normal scheduled-task restart; anonymous access remained 401.
+Events 2549, XP 22, vault documents/revisions 295/1220 and migration 0014 stayed
+unchanged; both historical blocked Telegram intakes remain blocked. All four
+supervised services (API/worker/Discord/digital) are running. Browser visual QA
+was not performed; source-contract/build checks are not visual acceptance.
+
+Private Site source 402d7d0ef533f9aca43f39614c0db66809b568b1 deployed successfully,
+deployment appgdep_6aeae8cb4fc08191804b7054376497b2, MCP retained, environment
+revision 4 unchanged. Rollback source is protected under
+production/before-notification-delivery-20261104/source.tar. Revert only this
+source increment and restart normally if necessary; preserve current data/config,
+activation boundary and receipts. Never restore the retired writer or replay jobs.
+
+Channel recommendation: keep repaired Discord. No platform/network migration,
+paid service, VPN change or new permission is needed for the accepted test.
+
+| Option | Cost and privacy | iPhone/control fit | Migration requirement |
+|---|---|---|---|
+| Discord | Existing free bot/private channel; provider can process messages, not end-to-end encrypted | Owner mention + existing buttons; phone test passed. Account/device settings can suppress push | None; recommended |
+| Telegram | Standard bot path needs no paid plan; HTTPS bot token; bot conversations are not end-to-end encrypted | Existing owner controls and Open ChatGPT supported; current phone/network acceptance untested | Explicit provider cutover after reconciliation, no dual delivery |
+| ntfy | Free software/self-hosting; anonymous public topics are bearer-like secrets, not owner ACLs. Private self-host requires access controls | iOS instant push still depends on upstream APNs relay; URL actions possible, exact owner-authorized snooze/dismiss need adapter/device validation | New app/server/credentials and scoped control adapter; not a drop-in |
+| Pushover | $4.99 one-time iOS license after 30-day trial, no individual subscription; 10,000 API messages/month free; application/user keys required | iOS push and URL link; emergency acknowledgement receipts differ from canonical completion; snooze/dismiss need authenticated web controls | Owner cost approval + new adapter; not selected |
+
+Research (official, November 4):
+- Discord mentions/push caveats: https://docs.discord.com/developers/resources/message#allowed-mentions-object
+- Discord mobile/server settings: https://support.discord.com/hc/en-us/articles/218892547--Mobile-Notifications-Settings-101
+- Telegram buttons: https://core.telegram.org/bots/api#inlinekeyboardbutton
+- ntfy iOS relay/access controls: https://docs.ntfy.sh/config/#ios-instant-notifications
+- ntfy actions/free hosted topic privacy: https://docs.ntfy.sh/publish/ and https://ntfy.sh/
+- Pushover license/API quotas: https://pushover.net/licensing and https://pushover.net/api
+- VPN coexistence: https://tailscale.com/docs/reference/faq/other-vpns
+
+One read-only desktop sample reached Telegram's API origin (HTTP 302, about
+3.6 seconds), Discord gateway discovery (200, about 0.15 seconds), and Core
+HTTPS health (200). No active Proton process/adapter was observed. An origin
+response does not prove Telegram send/getUpdates reliability or phone access.
+The phone independently needs a working route to Telegram; PC VPN cannot supply
+that for it. If a VPN is needed, that route must remain available when the worker
+sends; disconnects can cause delays/failures, and expiry/uncertainty rules still
+apply. No VPN speed comparison was performed. Other VPNs can conflict with
+Tailscale routing/firewalls; do not promise no impact or change networking
+without separate approval. Apple documentation fetches were rate-limited (429);
+no iPhone settings were independently inspected or silently changed.
+
 ### Assistant handoff — November 4
 
 Read `docs/ASSISTANT_HANDOFF.md` for the copyable existing-ChatGPT handoff.

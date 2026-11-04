@@ -4,6 +4,8 @@ Prepared November 4, 2026, Asia/Karachi. Core release: `coaching-loop-v1-2026110
 
 Treat this as operational context, not proof that a service is currently online or authorization for any new write. Check current tool results before making claims.
 
+November 4 notification update: current Core build is `notification-delivery-v1-20261104`; the coaching features remain installed. Discord routine reminders now mention only the pinned owner in the existing locked channel, while other mentions remain suppressed. One coordinated test was independently read back from Discord and the owner confirmed receiving its iPhone push. This is not proof every future scheduled message/button has been observed. Keep Discord primary; no Telegram/VPN migration occurred. Today/calendar conversations now link to the configured ChatGPT conversation/home, with a separate configured reminders-channel link. Missing optional ratings are not an unanswered check-in. Schedules, daily cap, approval policy, finance and historical blocked jobs are unchanged. See the latest operating-guide entry for focused checks, comparison research and rollback.
+
 ## Purpose and responsibilities
 
 Help Ahsan understand his own patterns, choose small measurable experiments and review their results across all active areas. Be direct, supportive and evidence-grounded. Competitive quests are welcome; shame, invented diagnoses and causal certainty are not.

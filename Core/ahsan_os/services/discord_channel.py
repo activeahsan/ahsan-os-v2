@@ -118,8 +118,14 @@ async def send_message(settings,chat_id,text,reply_markup=None,*,routine=False):
     parts=[text] if routine else list(chunks(text));receipts=[]
     for index,part in enumerate(parts):
         payload={'content':part,'allowed_mentions':{'parse':[]},'flags':4}
-        if routine and len(part.encode('utf-16-le'))//2>1900:
-            payload.pop('content');payload['embeds']=[{'description':part}]
+        # Only proactive routine prompts ping the pinned owner. Arbitrary source
+        # prose cannot mention other users/roles/everyone; replies stay quiet.
+        if routine and settings.discord_guild_id:
+            payload['content']=f'<@{settings.discord_owner_id}>\n'+part
+            payload['allowed_mentions']={'parse':[], 'users':[settings.discord_owner_id], 'replied_user':False}
+        if routine and len(payload['content'].encode('utf-16-le'))//2>1900:
+            payload['content']=f'<@{settings.discord_owner_id}>' if settings.discord_guild_id else ''
+            payload['embeds']=[{'description':part}]
             payload['flags']=0
         if index==len(parts)-1 and reply_markup:payload['components']=components(reply_markup)
         try:

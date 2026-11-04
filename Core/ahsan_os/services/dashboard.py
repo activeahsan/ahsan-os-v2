@@ -19,6 +19,19 @@ from .metric_resolution import PILLAR_ALIASES
 from .routine import routine_preferences
 from .metric_resolution import preferred_measurement
 
+
+def communication_links(session, settings):
+    from .accountability import policy
+    preferences, _ = policy(session, settings)
+    channel = settings.notification_channel
+    url = None
+    if channel == 'discord' and settings.discord_guild_id.isdigit() and settings.discord_dm_channel_id.isdigit():
+        url = f'https://discord.com/channels/{settings.discord_guild_id}/{settings.discord_dm_channel_id}'
+    elif channel == 'telegram' and getattr(settings, 'telegram_bot_username', None):
+        url = f'https://t.me/{settings.telegram_bot_username}'
+    return {'assistant_url': preferences.assistant_url, 'notification_channel': channel,
+            'notification_url': url}
+
 def pillar_data(session: Session, settings: Settings) -> dict:
     clock=clock_metadata(session,settings)
     end=date.fromisoformat(clock['operational_date']);start=end-timedelta(days=29)
@@ -201,9 +214,9 @@ def today_data(session: Session, settings: Settings) -> dict:
     observed = [k for k,v in load['components'].items() if v is not None]
     missing=[name for name in ('energy','stress','mood') if latest.get(name) is None]
     known=[name for name in ('mood','energy','stress') if latest.get(name) is not None]
-    summary = 'Recorded today: '+', '.join(known)+'.' if known else 'Today’s check-in has not been answered yet.'
+    summary = 'Recorded today: '+', '.join(known)+'.' if known else 'No mood, energy or stress ratings recorded today.'
     if missing:
-        summary+=' Still to rate: '+', '.join(missing)+'. These are optional self-reports, not band measurements. Answer in Daily Pulse or Telegram.'
+        summary+=' Still to rate: '+', '.join(missing)+'. These are optional self-reports, not band measurements. Answer in Daily Pulse or your ChatGPT Assistant.'
         prior=next((point for point in reversed(history['points'][:-1]) if any(point.get(k) is not None for k in ('mood','energy','stress'))),None)
         if prior and not known:
             summary+=' Previous ratings ('+prior['date']+') are kept in history, not copied into today.'
@@ -219,5 +232,5 @@ def today_data(session: Session, settings: Settings) -> dict:
                             if c['pillar'] in preferences['active_pillars']+['personal']],
             "daily_pulse": latest if latest["pulse_id"] else None,
             "pulse_revision": latest['revision'],
-            "context_load": load,
+            "context_load": load, **communication_links(session, settings),
             "telegram_url": f"https://t.me/{settings.telegram_bot_username}" if getattr(settings, "telegram_bot_username", None) else "https://web.telegram.org/"}
